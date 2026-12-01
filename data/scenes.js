@@ -58,18 +58,18 @@ window.GAME_CONFIG = {
     },
     // 交互展示图片与其他独立图片的统一映射
     imageSources: {
-        'couple-photo': 'assets/Picture/couple.jpg',
-        'landscape-venice-photo': 'assets/Picture/landscape-venice.jpg',
-        'sakura-photo': 'assets/Picture/sakura.jpg',
-        'startrail-photo': 'assets/Picture/startrail.jpg',
-        'sunset-photo': 'assets/Picture/sunset.JPG',
-        'swan-photo': 'assets/Picture/swan.JPG',
-        'gift': 'assets/Picture/gift.png',
-        'earrings': 'assets/Picture/earrings.png',
-        'photo-frame': 'assets/Picture/instax.png',
-        'electric-piano': 'assets/Picture/piano_key.png',
-        'soju': 'assets/Picture/soju.png',
-        'beer-opener': 'assets/Picture/bottle_opener.png'
+        'couple-photo': 'assets/Picture/web/couple.webp',
+        'landscape-venice-photo': 'assets/Picture/web/landscape-venice.webp',
+        'sakura-photo': 'assets/Picture/web/sakura.webp',
+        'startrail-photo': 'assets/Picture/web/startrail.webp',
+        'sunset-photo': 'assets/Picture/web/sunset.webp',
+        'swan-photo': 'assets/Picture/web/swan.webp',
+        'gift': 'assets/Picture/web/gift.webp',
+        'earrings': 'assets/Picture/web/earrings.webp',
+        'photo-frame': 'assets/Picture/web/instax.webp',
+        'electric-piano': 'assets/Picture/web/piano_key.webp',
+        'soju': 'assets/Picture/web/soju.webp',
+        'beer-opener': 'assets/Picture/web/bottle_opener.webp'
     },
     // 关键物品列表（发现时会记录到“找到的关键物品”）
     keyItems: [
@@ -97,13 +97,13 @@ window.GAME_CONFIG = {
             id: 'livingroom',
             background: {
                 type: 'image',
-                value: 'assets/Picture/livingroom_frameDown.png',
+                value: 'assets/Picture/web/livingroom_frameDown.webp',
                 size: '100% 100%',
                 position: 'center',
                 repeat: 'no-repeat'
             },
-            backgroundAfter: 'assets/Picture/livingroom.png',
-            backgroundFinal: 'assets/Picture/livingroom_giftBox.png',
+            backgroundAfter: 'assets/Picture/web/livingroom.webp',
+            backgroundFinal: 'assets/Picture/web/livingroom_giftBox.webp',
             giftCodePrompt: '🔺🟩⚪🔶',
             giftCodeAnswer: '5372',
             finalLine: '咦，茶几上的杂物怎么不见了......这个礼物盒，有点眼熟......',
@@ -114,8 +114,8 @@ window.GAME_CONFIG = {
                 '「恭喜你完成了这场时光之旅！」',
                 '「随意逛逛吧，也许还有惊喜等着你噢~」（点击esc或任意位置退出）'
             ],
-            finalLoopPhotoFolder: 'assets/Picture/final_loop',
-            finalLoopPhotoExtension: 'jpg',
+            finalLoopPhotoFolder: 'assets/Picture/web/final_loop',
+            finalLoopPhotoExtension: 'webp',
             finalPhotoDisplayTime: 3000
         },
         bedroom: {
@@ -127,19 +127,19 @@ window.GAME_CONFIG = {
             ],
             background: {
                 type: 'image',
-                value: 'assets/Picture/bedroom_drawerOpen.png',
+                value: 'assets/Picture/web/bedroom_drawerOpen.webp',
                 size: '100% 100%',
                 position: 'center',
                 repeat: 'no-repeat'
             },
-            backgroundAfter: 'assets/Picture/bedroom.png',
+            backgroundAfter: 'assets/Picture/web/bedroom.webp',
         },
         hallway: {
             id: 'hallway',
             onEnterDialogue: '走廊里通向各个房间。',
             background: {
                 type: 'image',
-                value: 'assets/Picture/hallway.png',
+                value: 'assets/Picture/web/hallway.webp',
                 size: '100% 100%',
                 position: 'center',
                 repeat: 'no-repeat'
@@ -149,12 +149,12 @@ window.GAME_CONFIG = {
             id: 'study',
             background: {
                 type: 'image',
-                value: 'assets/Picture/study_coverOn.png',
+                value: 'assets/Picture/web/study_coverOn.webp',
                 size: '100% 100%',
                 position: 'center',
                 repeat: 'no-repeat'
             },
-            backgroundAfter: 'assets/Picture/study.png',
+            backgroundAfter: 'assets/Picture/web/study.webp',
         },
         
     },

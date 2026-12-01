@@ -9,10 +9,24 @@ var fridgeOpenSfx, fridgeCloseSfx, openBottleSfx, drinkSojuSfx, findOpenerSfx, c
 var isMuted = false;
 
 // --- 工具方法 ---
+// 安全播放：浏览器可能拒绝自动播放或因快速重复调用抛出 Promise 错误，统一吞掉并返回是否成功
+function safePlay(audio) {
+    if (!audio) return Promise.resolve(false);
+    try {
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+            return p.then(() => true, () => false);
+        }
+        return Promise.resolve(true);
+    } catch (_) {
+        return Promise.resolve(false);
+    }
+}
+
 function playSfx(audio) {
     if (!audio || isMuted) return;
-    audio.currentTime = 0;
-    audio.play();
+    try { audio.currentTime = 0; } catch (_) {}
+    safePlay(audio);
 }
 
 function ensureDetectiveBgm() {
@@ -20,9 +34,9 @@ function ensureDetectiveBgm() {
     if (!gameState.flags.detectiveBgmStarted) {
         gameState.flags.detectiveBgmStarted = true;
         detectiveBGM.loop = true;
-        try { detectiveBGM.play(); } catch (_) {}
+        safePlay(detectiveBGM);
     } else if (detectiveBGM.paused && !isMuted) {
-        try { detectiveBGM.play(); } catch (_) {}
+        safePlay(detectiveBGM);
     }
 }
 
@@ -35,7 +49,7 @@ function playFinalBgm() {
     if (!finalBgm) return;
     stopDetectiveBgm();
     finalBgm.currentTime = 0;
-    try { finalBgm.play(); } catch (_) {}
+    safePlay(finalBgm);
 }
 
 function playSojuOpeningSequence(onComplete) {
@@ -69,13 +83,12 @@ function playSojuOpeningSequence(onComplete) {
             cleanup();
             playAt(idx + 1);
         };
-        const played = audio.play();
-        if (played && typeof played.then === 'function') {
-            played.catch(() => {
+        safePlay(audio).then((ok) => {
+            if (!ok) {
                 cleanup();
                 playAt(idx + 1);
-            });
-        }
+            }
+        });
     };
     playAt(0);
 }
@@ -128,7 +141,7 @@ function initAudio() {
         if (typeof cfg.volume === 'number') el.volume = cfg.volume;
         if (typeof cfg.loop === 'boolean') el.loop = cfg.loop;
         if (cfg.autoplay) {
-            try { el.play(); } catch (_) {}
+            safePlay(el);
         }
     });
 

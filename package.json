@@ -1,0 +1,29 @@
+{
+  "name": "project-puzzle-room",
+  "version": "1.0.0",
+  "description": "Dream Echo — vanilla JS puzzle game",
+  "main": "index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test:config": "node --test tests/config.test.mjs",
+    "test:smoke": "node scripts/build.mjs && playwright test",
+    "test": "node --test tests/config.test.mjs && pnpm run test:smoke",
+    "test:playthrough": "node scripts/build.mjs && playwright test tests/playthrough.spec.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.25.1",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@12.25.1",
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  },
+  "private": true
+}

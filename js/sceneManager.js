@@ -567,7 +567,11 @@ function handleIntroComplete() {
     startIntroExitEffects();
     setTimeout(() => {
         document.body.classList.remove('fade-out');
-        goToScene(INTRO_END_SCENE);
+        // 玩家在这 4 秒内若已自行切换场景，不能把他拉回卧室
+        const activeScene = document.querySelector('.scene.active');
+        if (!activeScene || activeScene.id === `scene-${START_SCENE}`) {
+            goToScene(INTRO_END_SCENE);
+        }
         const container = document.getElementById('game-container');
         if (container) container.classList.add('dimmed');
         const overlay = document.getElementById('wake-overlay');
@@ -841,7 +845,7 @@ function initIntroScene() {
 
     goToScene(START_SCENE);
     if (introPhase && !isMuted && startDotSfx) {
-        try { startDotSfx.play(); } catch (_) {}
+        safePlay(startDotSfx);
     }
 
     setupIntroRippleStates();
