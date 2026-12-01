@@ -88,3 +88,55 @@ test('index.html 引用的脚本与样式文件都存在', () => {
     const missing = refs.filter((p) => !exists(p));
     assert.deepEqual(missing, [], `HTML 引用的文件不存在: ${missing.join(', ')}`);
 });
+
+// --- 精确轮廓热区 ---
+
+test('hitPolygons 的每个 id 都有对应元素', () => {
+    const missing = Object.keys(config.hitPolygons || {}).filter((id) => !ids.has(id));
+    assert.deepEqual(missing, [], `hitPolygons 引用了不存在的元素: ${missing.join(', ')}`);
+});
+
+test('hitPolygons 的多边形顶点合法（数量、范围、闭合区域）', () => {
+    const problems = [];
+    for (const [id, raw] of Object.entries(config.hitPolygons || {})) {
+        const parts = Array.isArray(raw) ? [raw] : (raw && raw.parts) || [];
+        if (!parts.length) {
+            problems.push(`${id}: 没有多边形数据`);
+            continue;
+        }
+        parts.forEach((poly, pi) => {
+            if (!Array.isArray(poly) || poly.length < 3) {
+                problems.push(`${id}[${pi}]: 顶点少于 3 个`);
+                return;
+            }
+            for (const pt of poly) {
+                if (!Array.isArray(pt) || pt.length !== 2 || pt.some((n) => typeof n !== 'number' || Number.isNaN(n))) {
+                    problems.push(`${id}[${pi}]: 非法顶点 ${JSON.stringify(pt)}`);
+                    return;
+                }
+                const [x, y] = pt;
+                if (x < 0 || x > 100 || y < 0 || y > 100) {
+                    problems.push(`${id}[${pi}]: 坐标越界 ${x},${y}`);
+                    return;
+                }
+            }
+        });
+    }
+    assert.deepEqual(problems, [], problems.join('; '));
+});
+
+// 礼物盒不是对话物品：它的点击由 interactions.js 里的专用逻辑处理（输入密码）
+const SPECIAL_CLICK = new Set(['gift-box']);
+
+test('有热区形状的物品都有对话文本或专用点击逻辑', () => {
+    const withText = new Set(config.interactions.filter((i) => (i.texts || []).length).map((i) => i.id));
+    const refs = jsElementIdRefs();
+    const missing = Object.keys(config.hitPolygons || {}).filter((id) => {
+        if (withText.has(id)) return false;
+        if (SPECIAL_CLICK.has(id) && refs.has(id)) return false;
+        return true;
+    });
+    assert.deepEqual(missing, [], `这些物品既没有对话文本，也没有专用点击逻辑: ${missing.join(', ')}`);
+});
+
+

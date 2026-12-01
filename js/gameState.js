@@ -5,6 +5,7 @@
 // --- 配置常量 ---
 const CONFIG = window.GAME_CONFIG || {};
 const OBJECT_CONFIGS = CONFIG.objectConfigs || {};
+const HIT_POLYGONS = CONFIG.hitPolygons || {};
 const INTERACTIONS = CONFIG.interactions || [];
 const SCENE_CONFIGS = CONFIG.scenes || {};
 const START_SCENE = CONFIG.startScene || 'intro';

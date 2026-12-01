@@ -72,3 +72,64 @@ test('切换到书房等场景不会报错', async ({ page }) => {
     }
     expect(errors).toEqual([]);
 });
+
+test('客厅物品使用精确轮廓热区，且形状内部可点、外部不触发', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.evaluate(() => {
+        document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
+        goToScene('livingroom');
+        gameState.flags.lightSwitchUsed = true;
+    });
+
+    // 1) 每个配置了多边形的物品都应用了 clip-path
+    const clips = await page.evaluate(() =>
+        Object.keys(HIT_POLYGONS).map((id) => {
+            const el = document.getElementById(id);
+            return { id, clip: el ? getComputedStyle(el).clipPath : null };
+        }));
+    for (const { id, clip } of clips) {
+        expect(clip, `${id} 应被裁成多边形`).toContain('polygon(');
+    }
+
+    // 2) 多块区域的物品（盆栽）生成了额外热区
+    const parts = await page.evaluate(() => document.querySelectorAll('.hit-part').length);
+    expect(parts).toBeGreaterThan(0);
+
+    // 先把开场残留的对话点掉，建立“界面空闲”的基线
+    const dialog0 = page.locator('#dialogue-box');
+    for (let i = 0; i < 20; i++) {
+        if (await dialog0.evaluate((el) => el.classList.contains('hidden'))) break;
+        await dialog0.click({ force: true });
+        await page.waitForTimeout(150);
+    }
+
+    // 3) 轮廓内部点击 -> 出对话；包围盒角落（轮廓外）点击 -> 不出对话
+    const probe = await page.evaluate(() => {
+        const el = document.getElementById('bear-plush');
+        const r = el.getBoundingClientRect();
+        let inside = null, outside = null;
+        for (let gy = 0.1; gy <= 0.9; gy += 0.02) {
+            for (let gx = 0.1; gx <= 0.9; gx += 0.02) {
+                const x = r.left + r.width * gx;
+                const y = r.top + r.height * gy;
+                const hit = document.elementFromPoint(x, y);
+                if (hit === el && !inside) inside = { x, y };
+                // 只认“落到场景背景”的点：相邻玩偶的包围盒与熊重叠，点到它们属于正常交互
+                if (hit && hit.id === 'scene-livingroom' && !outside) outside = { x, y };
+            }
+        }
+        return { inside, outside };
+    });
+    expect(probe.inside, '形状内应有点').not.toBeNull();
+    expect(probe.outside, '形状外应有点').not.toBeNull();
+
+    const dialog = page.locator('#dialogue-box');
+    await page.mouse.click(probe.outside.x, probe.outside.y);
+    await page.waitForTimeout(250);
+    expect(await dialog.evaluate((el) => el.classList.contains('hidden')), '轮廓外点击不应触发对话').toBe(true);
+
+    await page.mouse.click(probe.inside.x, probe.inside.y);
+    await expect(dialog).toBeVisible({ timeout: 3000 });
+});
+

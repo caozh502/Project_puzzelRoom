@@ -541,6 +541,63 @@ function updatePositions() {
             }
         }
     });
+
+    applyHitPolygons();
+}
+
+// 用多边形决定物品的可点击形状：元素盒子取多边形外包框，形状由 clip-path 裁出。
+// 多块区域（如盆栽）会克隆出额外的热区，点击后转发给主元素。
+function applyHitPolygons() {
+    const scene = document.querySelector('.scene.active');
+    if (!scene) return;
+
+    Object.keys(HIT_POLYGONS).forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || el.closest('.scene') !== scene) return;
+
+        const raw = HIT_POLYGONS[id];
+        const parts = Array.isArray(raw) ? [raw] : (raw && raw.parts) || [];
+        if (!parts.length) return;
+
+        const all = parts.flat();
+        const xs = all.map(p => p[0]);
+        const ys = all.map(p => p[1]);
+        const x0 = Math.min(...xs);
+        const y0 = Math.min(...ys);
+        const bw = Math.max(Math.max(...xs) - x0, 0.01);
+        const bh = Math.max(Math.max(...ys) - y0, 0.01);
+
+        const place = (node, poly) => {
+            node.style.left = `${x0}%`;
+            node.style.top = `${y0}%`;
+            node.style.width = `${bw}%`;
+            node.style.height = `${bh}%`;
+            node.style.transform = 'none';
+            node.style.padding = '0';
+            node.classList.add('poly-hit');
+            const clip = poly
+                .map(([px, py]) => `${((px - x0) / bw * 100).toFixed(2)}% ${((py - y0) / bh * 100).toFixed(2)}%`)
+                .join(', ');
+            node.style.clipPath = `polygon(${clip})`;
+            node.style.webkitClipPath = `polygon(${clip})`;
+        };
+
+        const label = el.dataset.originalText || el.textContent.trim();
+        el.dataset.originalText = label;
+        el.setAttribute('aria-label', label);
+        el.textContent = '';
+        place(el, parts[0]);
+
+        el.querySelectorAll('.hit-part').forEach(n => n.remove());
+        parts.slice(1).forEach(poly => {
+            const extra = document.createElement('div');
+            extra.className = 'interactive-obj poly-hit hit-part';
+            extra.setAttribute('aria-hidden', 'true');
+            place(extra, poly);
+            extra.addEventListener('click', () => el.click());
+            el.parentNode.insertBefore(extra, el.nextSibling);
+        });
+    });
 }
 
 // --- Intro 场景 ---

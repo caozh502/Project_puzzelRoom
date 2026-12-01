@@ -49,7 +49,25 @@ async function settle(page, label = '') {
 
 async function act(page, id) {
     await settle(page, `点击前 ${id}`);
-    await page.locator(`#${id}`).click();
+    // 有 clip-path 的物品（精确轮廓热区）不能在包围盒中心点击：
+    // 中心可能落在轮廓外，事件会穿透到背景。这里在盒子内找第一个真正属于该元素的点。
+    const pt = await page.evaluate((targetId) => {
+        const el = document.getElementById(targetId);
+        if (!el) return null;
+        const clip = getComputedStyle(el).clipPath;
+        if (!clip || clip === 'none') return null;
+        const r = el.getBoundingClientRect();
+        for (let gy = 0.1; gy <= 0.9; gy += 0.05) {
+            for (let gx = 0.1; gx <= 0.9; gx += 0.05) {
+                const x = r.left + r.width * gx;
+                const y = r.top + r.height * gy;
+                if (document.elementFromPoint(x, y) === el) return { x, y };
+            }
+        }
+        return null;
+    }, id);
+    if (pt) await page.mouse.click(pt.x, pt.y);
+    else await page.locator(`#${id}`).click();
 }
 
 async function choose(page, yes) {

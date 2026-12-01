@@ -159,6 +159,18 @@ body {
     background: rgba(255,255,255,0.4);
 }
 
+/* 精确轮廓热区：形状完全由 clip-path 决定，平时不可见，悬停时在形状内部高亮 */
+.interactive-obj.poly-hit {
+    background: transparent;
+    border: 0;
+    color: transparent;
+    padding: 0;
+}
+
+.interactive-obj.poly-hit:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
 .nav-btn {
     position: absolute; /* 核心：允许通过 top/left 指定位置 */
     padding: 1px 1px;
@@ -521,6 +533,12 @@ body {
 
 .hide-interactives .interactive-obj {
     opacity: 0;
+}
+
+/* 隐藏模式下物品不可见，但精确热区仍保留悬停提示，玩家能看出哪里可点 */
+.hide-interactives .interactive-obj.poly-hit:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.3);
 }
 
 .hide-interactives .nav-btn {
