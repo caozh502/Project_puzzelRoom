@@ -545,6 +545,44 @@ function updatePositions() {
     applyHitPolygons();
 }
 
+// --- 悬停提示：门/通道这类隐形热区，鼠标移上去给一行文字说明是去哪 ---
+function ensureHoverHint() {
+    let node = document.getElementById('hover-hint');
+    if (!node) {
+        node = document.createElement('div');
+        node.id = 'hover-hint';
+        node.className = 'hidden';
+        document.body.appendChild(node);
+    }
+    return node;
+}
+
+function moveHoverHint(ev) {
+    const node = document.getElementById('hover-hint');
+    if (!node || node.classList.contains('hidden')) return;
+    const pad = 16;
+    const r = node.getBoundingClientRect();
+    let x = ev.clientX + pad;
+    let y = ev.clientY + pad;
+    if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - pad;
+    if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - pad;
+    node.style.left = `${Math.max(8, x)}px`;
+    node.style.top = `${Math.max(8, y)}px`;
+}
+
+function showHoverHint(text, ev) {
+    if (!text) return;
+    const node = ensureHoverHint();
+    node.textContent = text;
+    node.classList.remove('hidden');
+    moveHoverHint(ev);
+}
+
+function hideHoverHint() {
+    const node = document.getElementById('hover-hint');
+    if (node) node.classList.add('hidden');
+}
+
 // 用多边形决定物品的可点击形状：元素盒子取多边形外包框，形状由 clip-path 裁出。
 // 多块区域（如盆栽）会克隆出额外的热区，点击后转发给主元素。
 function applyHitPolygons() {
@@ -587,6 +625,15 @@ function applyHitPolygons() {
         el.setAttribute('aria-label', label);
         el.textContent = '';
         place(el, parts[0]);
+
+        // 门/通道没有画出来的形状，靠悬停文字告诉玩家点这里能去哪
+        if (el.classList.contains('nav-btn') && !el.dataset.hintBound) {
+            el.dataset.hintBound = '1';
+            el.addEventListener('mouseenter', (ev) => showHoverHint(el.dataset.originalText || '', ev));
+            el.addEventListener('mousemove', moveHoverHint);
+            el.addEventListener('mouseleave', hideHoverHint);
+            el.addEventListener('click', hideHoverHint);
+        }
 
         el.querySelectorAll('.hit-part').forEach(n => n.remove());
         // 附加热区是兄弟节点，必须按 data-for 清除，否则每次布局都会重复叠加
@@ -654,6 +701,7 @@ function handleLivingroomEntryExtras() {
 
 // --- 场景切换 ---
 function goToScene(sceneId) {
+    hideHoverHint();
     document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
     const target = document.getElementById(`scene-${sceneId}`);
     if (target) target.classList.add('active');

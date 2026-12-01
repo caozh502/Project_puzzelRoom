@@ -142,3 +142,38 @@ test('客厅物品使用精确轮廓热区，且形状内部可点、外部不�
     await expect(dialog).toBeVisible({ timeout: 3000 });
 });
 
+test('门/通道悬停时出现“能去哪”的文字提示', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.evaluate(() => {
+        document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
+        gameState.flags.lightSwitchUsed = true;
+        goToScene('study');
+    });
+    await page.waitForTimeout(300);
+
+    // 悬停在书房→走廊这条隐形热区的内部
+    const pt = await page.evaluate(() => {
+        const el = document.getElementById('doorToHallwayFromStudy');
+        const r = el.getBoundingClientRect();
+        for (let gy = 0.2; gy <= 0.8; gy += 0.1) {
+            for (let gx = 0.2; gx <= 0.8; gx += 0.1) {
+                const x = r.left + r.width * gx;
+                const y = r.top + r.height * gy;
+                if (document.elementFromPoint(x, y) === el) return { x, y };
+            }
+        }
+        return null;
+    });
+    expect(pt, '门的热区内部应有点').not.toBeNull();
+
+    await page.mouse.move(pt.x, pt.y);
+    const hint = page.locator('#hover-hint');
+    await expect(hint).toBeVisible({ timeout: 2000 });
+    await expect(hint).toContainText('走廊');
+
+    // 移开后消失
+    await page.mouse.move(5, 5);
+    await expect(hint).toBeHidden({ timeout: 2000 });
+});
+
