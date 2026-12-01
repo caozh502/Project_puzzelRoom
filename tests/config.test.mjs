@@ -127,12 +127,14 @@ test('hitPolygons 的多边形顶点合法（数量、范围、闭合区域）',
 
 // 这两个不是对话物品：礼物盒走密码逻辑，电灯开关走开灯逻辑（都由交互代码专门处理）
 const SPECIAL_CLICK = new Set(['gift-box', 'light-switch']);
+// 门/通道是导航按钮，点一下换场景，本来就没有台词
+const NAV_IDS = new Set([...read('index.html').matchAll(/<button class="nav-btn" id="([\w-]+)"/g)].map((m) => m[1]));
 
 test('有热区形状的物品都有对话文本或专用点击逻辑', () => {
     const withText = new Set(config.interactions.filter((i) => (i.texts || []).length).map((i) => i.id));
     const refs = jsElementIdRefs();
     const missing = Object.keys(config.hitPolygons || {}).filter((id) => {
-        if (withText.has(id)) return false;
+        if (withText.has(id) || NAV_IDS.has(id)) return false;
         if (SPECIAL_CLICK.has(id) && refs.has(id)) return false;
         return true;
     });

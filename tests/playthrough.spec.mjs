@@ -47,10 +47,9 @@ async function settle(page, label = '') {
     throw new Error(`settle 超时：${label}`);
 }
 
-async function act(page, id) {
-    await settle(page, `点击前 ${id}`);
-    // 有 clip-path 的物品（精确轮廓热区）不能在包围盒中心点击：
-    // 中心可能落在轮廓外，事件会穿透到背景。这里在盒子内找第一个真正属于该元素的点。
+// 有 clip-path 的热区不能在包围盒中心点击：中心可能落在轮廓外，事件会穿透到背景。
+// 这里在盒子内找一个真正属于该元素的点再点。
+async function clickShadow(page, id) {
     const pt = await page.evaluate((targetId) => {
         const el = document.getElementById(targetId);
         if (!el) return null;
@@ -70,6 +69,11 @@ async function act(page, id) {
     else await page.locator(`#${id}`).click();
 }
 
+async function act(page, id) {
+    await settle(page, `点击前 ${id}`);
+    await clickShadow(page, id);
+}
+
 async function choose(page, yes) {
     await expect(page.locator('#choice-overlay')).toBeVisible();
     await page.locator(yes ? '#choice-yes' : '#choice-no').click();
@@ -77,7 +81,7 @@ async function choose(page, yes) {
 
 async function go(page, navId, sceneId) {
     await settle(page, `导航 ${navId}`);
-    await page.locator(`#${navId}`).click();
+    await clickShadow(page, navId);
     await expect(page.locator(`#scene-${sceneId}`)).toHaveClass(/active/);
 }
 
