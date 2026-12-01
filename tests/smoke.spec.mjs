@@ -82,15 +82,24 @@ test('客厅物品使用精确轮廓热区，且形状内部可点、外部不�
         gameState.flags.lightSwitchUsed = true;
     });
 
-    // 1) 每个配置了多边形的物品都应用了 clip-path
-    const clips = await page.evaluate(() =>
-        Object.keys(HIT_POLYGONS).map((id) => {
-            const el = document.getElementById(id);
-            return { id, clip: el ? getComputedStyle(el).clipPath : null };
-        }));
-    for (const { id, clip } of clips) {
-        expect(clip, `${id} 应被裁成多边形`).toContain('polygon(');
+    // 1) 每个场景里配置了多边形的物品都应用了 clip-path（只有当前场景会被应用）
+    const sceneIds = ['livingroom', 'bedroom', 'hallway', 'study'];
+    for (const sceneId of sceneIds) {
+        await page.evaluate((s) => goToScene(s), sceneId);
+        const clips = await page.evaluate((sid) => {
+            const sceneEl = document.getElementById(`scene-${sid}`);
+            return Object.keys(HIT_POLYGONS)
+                .map((id) => document.getElementById(id))
+                .filter((el) => el && el.closest('.scene') === sceneEl)
+                .map((el) => ({ id: el.id, clip: getComputedStyle(el).clipPath }));
+        }, sceneId);
+        expect(clips.length, `${sceneId} 应有带多边形的物品`).toBeGreaterThan(0);
+        for (const { id, clip } of clips) {
+            expect(clip, `${sceneId}/${id} 应被裁成多边形`).toContain('polygon(');
+        }
     }
+    await page.evaluate(() => goToScene('livingroom'));
+    await page.waitForTimeout(150);
 
     // 2) 多块区域的物品（盆栽）生成了额外热区
     const parts = await page.evaluate(() => document.querySelectorAll('.hit-part').length);

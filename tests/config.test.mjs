@@ -125,8 +125,8 @@ test('hitPolygons 的多边形顶点合法（数量、范围、闭合区域）',
     assert.deepEqual(problems, [], problems.join('; '));
 });
 
-// 礼物盒不是对话物品：它的点击由 interactions.js 里的专用逻辑处理（输入密码）
-const SPECIAL_CLICK = new Set(['gift-box']);
+// 这两个不是对话物品：礼物盒走密码逻辑，电灯开关走开灯逻辑（都由交互代码专门处理）
+const SPECIAL_CLICK = new Set(['gift-box', 'light-switch']);
 
 test('有热区形状的物品都有对话文本或专用点击逻辑', () => {
     const withText = new Set(config.interactions.filter((i) => (i.texts || []).length).map((i) => i.id));

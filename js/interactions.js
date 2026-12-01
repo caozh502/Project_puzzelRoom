@@ -284,6 +284,11 @@ function playDrawerCloseIfNeeded() {
         if (bedroomCfg && bedroomCfg.backgroundAfter) {
             transitionSceneBackground('bedroom', bedroomCfg.backgroundAfter, 2000);
         }
+        // 抽屉关上后背景换图，抽屉已失效：隐藏它的热区，否则轮廓会落到门上
+        const drawerEl = document.getElementById('bedroom-drawer');
+        if (drawerEl) {
+            drawerEl.style.display = 'none';
+        }
     }
 }
 
@@ -817,4 +822,4 @@ function initInteractions() {
     });
 }
 
-
+

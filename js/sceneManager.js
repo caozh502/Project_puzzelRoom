@@ -589,9 +589,12 @@ function applyHitPolygons() {
         place(el, parts[0]);
 
         el.querySelectorAll('.hit-part').forEach(n => n.remove());
+        // 附加热区是兄弟节点，必须按 data-for 清除，否则每次布局都会重复叠加
+        el.parentNode.querySelectorAll(`.hit-part[data-for="${id}"]`).forEach(n => n.remove());
         parts.slice(1).forEach(poly => {
             const extra = document.createElement('div');
             extra.className = 'interactive-obj poly-hit hit-part';
+            extra.dataset.for = id;
             extra.setAttribute('aria-hidden', 'true');
             place(extra, poly);
             extra.addEventListener('click', () => el.click());
