@@ -45,9 +45,9 @@ for (const a of assets) {
     cpSync(join(ROOT, a), dest);
 }
 
-// 3.5 版本号：右下角 #build-tag 读 version.json
-execFileSync(process.execPath, [join(ROOT, 'scripts/write-version.mjs')], { stdio: 'inherit', cwd: ROOT });
-cpSync(join(ROOT, 'version.json'), join(DIST, 'version.json'));
+// 3.5 版本号：把构建时间+短哈希写进 dist/index.html 的 #build-tag（右下角小字）
+execFileSync(process.execPath, [join(ROOT, 'scripts/write-version.mjs'), '--target', join(DIST, 'index.html')],
+    { stdio: 'inherit', cwd: ROOT });
 
 // 4. 汇总
 const sizeOf = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((sum, e) => {

@@ -1,47 +1,52 @@
-// 生成 version.json：右下角那个小版本号读的就是它。
-// 用法: node scripts/write-version.mjs
-// CI 里用 GITHUB_SHA / GITHUB_REF_NAME，本地用 git 命令；拿不到就退化成 "local"。
+// 把版本号写进 index.html 的 #build-tag（右下角那行小字）。
+// 为什么不用 version.json + fetch：GitHub Pages 的 artifact 只收 git 已跟踪的文件，
+// CI 生成的未跟踪文件传不上去（实测 404）。改成直接改 index.html —— 它是已跟踪文件，
+// CI 里改完跟着 artifact 一起上线；本地跑 build 时改的是 dist 里那份副本。
+//
+// 用法:
+//   node scripts/write-version.mjs                        # 改仓库根的 index.html（CI 用）
+//   node scripts/write-version.mjs --target dist/index.html
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, readFileSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 function git(args) {
     try {
-        return execFileSync('git', args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] })
-            .toString().trim();
+        return execFileSync('git', args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
     } catch {
         return '';
     }
 }
 
-const sha = (process.env.GITHUB_SHA || git(['rev-parse', 'HEAD']) || 'unknown').slice(0, 7);
 const fullSha = process.env.GITHUB_SHA || git(['rev-parse', 'HEAD']) || 'unknown';
+const sha = fullSha.slice(0, 7);
 const ref = process.env.GITHUB_REF_NAME || git(['rev-parse', '--abbrev-ref', 'HEAD']) || 'local';
 
-let pkg = { version: '1.0.0' };
-try {
-    pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-} catch { /* 没有 package.json 就按 1.0.0 */ }
-
-// 用日期当版本号：一眼能看出是不是今天的构建
+// 版本号用构建时间：一眼能看出线上是不是今天这一版
 const now = new Date();
 const pad = (n) => String(n).padStart(2, '0');
-const stamp = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}.${pad(now.getHours())}${pad(now.getMinutes())}`;
+const label = `v${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}.${pad(now.getHours())}${pad(now.getMinutes())}`;
+const when = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+const title = `提交 ${sha} · 分支 ${ref} · 构建 ${when}`;
 
-const data = {
-    version: pkg.version,
-    label: `v${stamp}`,
-    short: sha,
-    sha: fullSha,
-    ref,
-    builtAt: now.toISOString(),
-};
+const i = process.argv.indexOf('--target');
+const target = resolve(ROOT, i > -1 && process.argv[i + 1] ? process.argv[i + 1] : 'index.html');
+if (!existsSync(target)) {
+    console.error(`[version] 找不到 ${target}`);
+    process.exit(1);
+}
 
-const out = join(ROOT, 'version.json');
-writeFileSync(out, JSON.stringify(data, null, 2) + '\n', 'utf8');
-console.log(`[version] ${data.label} · ${sha} (${ref})`);
+const html = readFileSync(target, 'utf8');
+const MARK = /<div id="build-tag"[^>]*>[\s\S]*?<\/div>/;
+if (!MARK.test(html)) {
+    console.error(`[version] ${target} 里没有 #build-tag 占位`);
+    process.exit(1);
+}
 
-export default data;
+writeFileSync(target, html.replace(MARK, `<div id="build-tag" class="ready" title="${title}">${label} · ${sha}</div>`), 'utf8');
+console.log(`[version] ${label} · ${sha} → ${target.replace(ROOT, '.')}`);
+
+export default { label, sha, ref };
