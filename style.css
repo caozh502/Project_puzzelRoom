@@ -115,14 +115,23 @@ body {
     --ripple-delay-step: 0.5s;
 }
 
+/* 波纹容器的通用几何：位置、尺寸、扩散动画（节拍涟漪复用它） */
 .ripple-loader div {
     position: absolute;
     inset: 0;
-    /* 细一点、糊一点、暗一点：它是环境里的微光，不该像瞄准圈那样抢星芒 */
-    border: 1.5px solid rgba(150, 152, 235, 0.55);
     border-radius: 50%;
-    filter: blur(1.6px);
     animation: ripple-loader var(--ripple-duration, 2s) ease-out infinite;
+}
+
+/* 开场只留星星：原来那 5 圈"呼吸环"像瞄准圈，会把星芒看成图形元素。
+   只对没有 class 的静态环生效——.beat-ripple 是点下去之后按击点生成的，不能一起隐掉 */
+.ripple-loader > div:not([class]) {
+    display: none;
+}
+
+.ripple-loader > div.beat-ripple {
+    border-style: solid;
+    border-color: #9a9df0;
 }
 
 .ripple-loader div:nth-child(2) {
@@ -684,18 +693,18 @@ body.dream-lines #dialogue-box.show-next #dialogue-text::after {
 
 /* 外圈光晕：很淡，边缘要糊得看不出边界 */
 .sd-halo {
-    width: 170px;
-    height: 170px;
-    margin: -85px 0 0 -85px;
+    width: 210px;
+    height: 210px;
+    margin: -105px 0 0 -105px;
     border-radius: 50%;
     background: radial-gradient(circle,
-        rgba(255, 248, 226, 0.22) 0%,
-        rgba(255, 242, 206, 0.12) 24%,
-        rgba(255, 236, 188, 0.045) 48%,
-        rgba(255, 230, 175, 0.012) 66%,
-        rgba(255, 230, 175, 0) 76%);
-    filter: blur(7px);
-    transform: scale(calc(1 + var(--k, 0) * 0.20));
+        rgba(255, 249, 231, 0.30) 0%,
+        rgba(255, 244, 212, 0.18) 18%,
+        rgba(255, 238, 194, 0.085) 36%,
+        rgba(255, 232, 178, 0.028) 56%,
+        rgba(255, 230, 175, 0) 74%);
+    filter: blur(9px);
+    transform: scale(calc(1 + var(--k, 0) * 0.22));
 }
 
 /* 星芒：横向最长，纵向短一截，斜向两条淡淡的 */
@@ -713,7 +722,8 @@ body.dream-lines #dialogue-box.show-next #dialogue-text::after {
         rgba(255, 252, 240, 0.95) 50%,
         rgba(255, 250, 232, 0.06) 82%,
         rgba(255, 250, 232, 0) 100%);
-    box-shadow: 0 0 8px rgba(255, 247, 220, 0.55);
+    box-shadow: 0 0 10px rgba(255, 247, 220, 0.6);
+    filter: blur(0.45px);
     transform: scaleX(calc(0.55 + var(--k, 0) * 0.75));
 }
 
@@ -727,7 +737,8 @@ body.dream-lines #dialogue-box.show-next #dialogue-text::after {
         rgba(255, 252, 240, 0.90) 50%,
         rgba(255, 250, 232, 0.08) 82%,
         rgba(255, 250, 232, 0) 100%);
-    box-shadow: 0 0 7px rgba(255, 247, 220, 0.45);
+    box-shadow: 0 0 9px rgba(255, 247, 220, 0.5);
+    filter: blur(0.45px);
     transform: scaleY(calc(0.50 + var(--k, 0) * 0.60));
 }
 
@@ -745,22 +756,38 @@ body.dream-lines #dialogue-box.show-next #dialogue-text::after {
 .sd-spike-d1 { transform: rotate(45deg) scaleX(calc(0.60 + var(--k, 0) * 0.50)); }
 .sd-spike-d2 { transform: rotate(-45deg) scaleX(calc(0.60 + var(--k, 0) * 0.50)); }
 
+/* 22.5° 方向的细短芒，让放射感不那么"十字规整" */
+.sd-spike-e {
+    width: 52px;
+    height: 1px;
+    margin: -0.5px 0 0 -26px;
+    opacity: 0.3;
+    background: linear-gradient(90deg,
+        rgba(255, 249, 232, 0) 0%,
+        rgba(255, 249, 232, 0.4) 50%,
+        rgba(255, 249, 232, 0) 100%);
+}
+.sd-spike-e1 { transform: rotate(22.5deg); }
+.sd-spike-e2 { transform: rotate(-22.5deg); }
+.sd-spike-e3 { transform: rotate(67.5deg); }
+.sd-spike-e4 { transform: rotate(-67.5deg); }
+
 /* 核心：白热的一小点，越往外越暖 */
 .sd-core {
-    width: 10px;
-    height: 10px;
-    margin: -5px 0 0 -5px;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
     border-radius: 50%;
     background: radial-gradient(circle,
         #ffffff 0%,
-        #fffdf6 42%,
-        rgba(255, 246, 214, 0.85) 62%,
+        #fffef9 38%,
+        rgba(255, 247, 218, 0.9) 60%,
         rgba(255, 240, 190, 0) 100%);
     filter: blur(0.4px);
     box-shadow:
-        0 0 6px #ffffff,
-        0 0 14px rgba(255, 246, 214, 0.85),
-        0 0 26px rgba(255, 236, 180, 0.45);
+        0 0 8px #ffffff,
+        0 0 18px rgba(255, 246, 214, 0.95),
+        0 0 36px rgba(255, 236, 180, 0.55);
     transform: scale(calc(1 + var(--k, 0) * 0.50));
 }
 
