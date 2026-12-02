@@ -971,3 +971,27 @@ body.fade-out {
     from { opacity: 1; }
     to { opacity: 0; }
 }
+
+/* 右下角版本号：浅色半透明，只当"这是哪一版"的记号，不参与任何交互。
+   白字 + 深色微阴影，亮场景（客厅）和黑场（开场）都还看得见 */
+#build-tag {
+    position: fixed;
+    right: 14px;
+    bottom: 11px;
+    z-index: 900;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font: 500 10px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.34);
+    text-shadow: 0 0 6px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+    user-select: none;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}
+
+#build-tag.ready {
+    opacity: 1;
+}

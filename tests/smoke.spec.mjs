@@ -487,3 +487,36 @@ test('点右上角的眼睛之后，鼠标划过物品不再高亮', async ({ pa
     expect(back.opacity).toBe(1);
     expect(back.bg).toBe('rgba(255, 255, 255, 0.3)');
 });
+
+// 右下角版本号：一眼能认出线上是哪一版，且绝不能挡住任何点击
+test('右下角显示当前版本号，且不挡鼠标', async ({ page }) => {
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+
+    const tag = page.locator('#build-tag');
+    // 文案要等 version.json 回来（dist 里由 build 生成）
+    await expect(tag).toHaveText(/^v\d{4}\.\d{2}\.\d{2}\.\d{4} · [0-9a-f]{7}$/, { timeout: 10_000 });
+
+    const info = await page.evaluate(() => {
+        const el = document.getElementById('build-tag');
+        const cs = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return {
+            right: Math.round(window.innerWidth - r.right),
+            bottom: Math.round(window.innerHeight - r.bottom),
+            fontSize: parseFloat(cs.fontSize),
+            alpha: Number((cs.color.match(/rgba?\(([^)]+)\)/) || [])[1].split(',')[3] || 1),
+            pointerEvents: cs.pointerEvents,
+            hitSelf: hit === el || (hit && el.contains(hit)),
+            zIndex: Number(cs.zIndex),
+        };
+    });
+
+    expect(info.right, '贴右边').toBeLessThanOrEqual(20);
+    expect(info.bottom, '贴底边').toBeLessThanOrEqual(20);
+    expect(info.fontSize, '字号要小').toBeLessThanOrEqual(12);
+    expect(info.alpha, '浅色半透明').toBeLessThanOrEqual(0.5);
+    expect(info.pointerEvents, '不能抢鼠标').toBe('none');
+    expect(info.hitSelf, '点它所在的位置不该命中它自己').toBe(false);
+});

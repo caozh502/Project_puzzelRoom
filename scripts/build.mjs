@@ -13,7 +13,7 @@ const log = (msg) => console.log(`[build] ${msg}`);
 
 // 1. 语法检查
 const jsFiles = ['script.js', 'data/scenes.js', 'js/gameState.js', 'js/audioManager.js',
-    'js/dialogue.js', 'js/sceneManager.js', 'js/interactions.js'];
+    'js/dialogue.js', 'js/sceneManager.js', 'js/interactions.js', 'js/buildTag.js'];
 for (const f of jsFiles) {
     try {
         execFileSync(process.execPath, ['--check', join(ROOT, f)], { stdio: 'pipe' });
@@ -44,6 +44,10 @@ for (const a of assets) {
     mkdirSync(dirname(dest), { recursive: true });
     cpSync(join(ROOT, a), dest);
 }
+
+// 3.5 版本号：右下角 #build-tag 读 version.json
+execFileSync(process.execPath, [join(ROOT, 'scripts/write-version.mjs')], { stdio: 'inherit', cwd: ROOT });
+cpSync(join(ROOT, 'version.json'), join(DIST, 'version.json'));
 
 // 4. 汇总
 const sizeOf = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((sum, e) => {

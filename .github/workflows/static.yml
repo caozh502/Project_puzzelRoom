@@ -33,6 +33,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: 写入版本号（右下角 #build-tag 读它）
+        run: node scripts/write-version.mjs
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
