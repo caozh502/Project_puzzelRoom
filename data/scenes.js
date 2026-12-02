@@ -335,7 +335,7 @@ window.GAME_CONFIG = {
         ] },
 
         // bedroom
-        { id: 'wardrobe', texts: ['衣柜里放满了衣服，看起来很整洁，有一股洗衣液的香味。'] },
+        { id: 'wardrobe', texts: ['买衣柜的时候拗不过他，还是买了木制的，看久了感觉也顺眼了。'] },
         { id: 'clothes-pile', texts: ['昨天不知道为什么感觉特别累，就直接把衣服乱丢在椅子边上了。'] },
         { id: 'landscape-venice-photo', texts: ['日落时分，威尼斯的水面闪烁着金光，多拉贡们在悠闲交错地游行。'] },
         { id: 'vanity-table', texts: [
