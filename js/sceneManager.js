@@ -444,10 +444,8 @@ function transitionSceneBackground(sceneId, newBgUrl, duration = 1000) {
 function startWakeEffect(container, overlay, onUnblurEnd) {
     if (!container || !overlay) return;
     const activeScene = container.querySelector('.scene.active');
-    // 黑幕一合上就起播（不再等 540ms 的那一下睁眼）：让声音从合幕铺到睁眼，
-    // 到画面泛白时正好走到它的主段。从 0.55s 起播是因为这个 mp3 前 0.5s
-    // 只有很弱的爬坡（峰值包络前 0.5s 都不到 12%），跳掉前奏才听得出来
-    playSfxAt(wakeUpSfx, 0.55);
+    // 音效不在这里播：已经在"点完礼物最后一句"时（startIntroExitEffects）起播，
+    // 到这里它已经铺了 2 秒多，正好接上睁眼
     // 梦境的主题随着睁眼化开，把房间还给鸟叫
     if (typeof fadeOutIntroMusic === 'function') fadeOutIntroMusic(3.2);
     overlay.classList.remove('hidden');
@@ -667,7 +665,10 @@ function applyHitPolygons() {
 function startIntroExitEffects() {
     if (gameState.flags.introExitStarted) return;
     gameState.flags.introExitStarted = true;
-    // 梦醒音效不在这里播：放到真正睁眼那一刻（startWakeEffect），否则声音会比画面早好几秒
+    // 醒来音效就在"点完礼物最后一句"这一下起播（fadeOutIntroGift 会立刻调到这里），
+    // 从梦境淡出一直铺到睁眼泛白，中间不留空档。
+    // 0.3s 起播：这个 mp3 前 0.3s 几乎是静音，跳掉之后一出声就听得见
+    playSfxAt(wakeUpSfx, 0.3);
     document.body.classList.add('fade-out');
 }
 
