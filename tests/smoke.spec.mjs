@@ -461,10 +461,10 @@ test('点右上角的眼睛之后，鼠标划过物品不再高亮', async ({ pa
         return { opacity: +s.opacity, bg: s.backgroundColor };
     });
 
-    // 正常模式：悬停有高亮
+    // 正常模式：悬停有暖色柔光高亮（纸张手账风，不再是平铺白块）
     await page.mouse.move(pt.x, pt.y);
     await page.waitForTimeout(250);
-    expect((await style()).bg).toBe('rgba(255, 255, 255, 0.3)');
+    expect((await style()).bg).toBe('rgba(255, 236, 199, 0.22)');
 
     // 点眼睛隐藏互动框后：悬停不再有任何高亮
     await page.click('#hide-btn');
@@ -485,7 +485,7 @@ test('点右上角的眼睛之后，鼠标划过物品不再高亮', async ({ pa
     await page.waitForTimeout(250);
     const back = await style();
     expect(back.opacity).toBe(1);
-    expect(back.bg).toBe('rgba(255, 255, 255, 0.3)');
+    expect(back.bg).toBe('rgba(255, 236, 199, 0.22)');
 });
 
 // 右下角版本号：一眼能认出线上是哪一版，且绝不能挡住任何点击

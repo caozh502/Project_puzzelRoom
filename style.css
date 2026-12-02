@@ -176,21 +176,25 @@ body {
     }
 }
 
-/* 互动与导航 */
+/* 互动与导航
+   风格：纸张手账。米白纸底 + 细褐描边 + 柔投影，不用高饱和边框和硬阴影。 */
 .interactive-obj {
     position: absolute; /* 核心：允许通过 top/left 指定位置 */
-    padding: 1px 1px;
-    background: rgba(255, 255, 255, 0.3);
-    border: 3px solid #911818;
-    border-radius: 0px;
-    color: white;
+    padding: 3px 7px;
+    background: rgba(252, 246, 234, 0.86);
+    border: 1px solid rgba(120, 98, 72, 0.5);
+    border-radius: 2px;
+    color: #4a3d2d;
     cursor: default;
     transform: translate(-50%, -50%); /* 确保坐标点位于物品中心 */
-    font-size: 10px;
+    font-size: 12px;
+    white-space: nowrap;
+    box-shadow: 0 2px 7px rgba(48, 32, 16, 0.22);
 }
 
 .interactive-obj:hover {
-    background: rgba(255,255,255,0.4);
+    background: #fdf8ec;
+    box-shadow: 0 3px 12px rgba(48, 32, 16, 0.3);
 }
 
 /* 精确轮廓热区：形状完全由 clip-path 决定，平时不可见，悬停时在形状内部高亮。
@@ -201,26 +205,28 @@ body {
     border: 0;
     color: transparent;
     padding: 0;
+    box-shadow: none;
 }
 
+/* 悬停高亮改成暖色柔光：平铺白块在淡彩画上像贴了白纸 */
 .interactive-obj.poly-hit:hover,
 .nav-btn.poly-hit:hover {
-    background: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 236, 199, 0.22);
 }
 
 /* 悬停提示：跟随光标的文字气泡，说明这个热区点下去会去哪 */
 #hover-hint {
     position: fixed;
     z-index: 9999;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(24, 20, 16, 0.88);
-    color: #fdf6e8;
-    font-size: 15px;
+    padding: 5px 11px;
+    border-radius: 3px;
+    background: rgba(252, 246, 234, 0.95);
+    color: #4a3d2d;
+    font-size: 14px;
     line-height: 1.2;
     letter-spacing: 0.02em;
-    border: 1px solid rgba(253, 246, 232, 0.28);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(120, 98, 72, 0.45);
+    box-shadow: 0 4px 14px rgba(48, 32, 16, 0.3);
     pointer-events: none;
     white-space: nowrap;
     transition: opacity 0.12s ease;
@@ -228,32 +234,37 @@ body {
 
 .nav-btn {
     position: absolute; /* 核心：允许通过 top/left 指定位置 */
-    padding: 1px 1px;
-    background: rgba(255, 255, 255, 0.3);
-    border: 3px solid #911818;
-    border-radius: 0px;
-    color: white;
+    padding: 4px 10px;
+    background: rgba(252, 246, 234, 0.86);
+    border: 1px solid rgba(120, 98, 72, 0.5);
+    border-radius: 3px;
+    color: #4a3d2d;
     cursor: default;
     transform: translate(-50%, -50%); /* 确保坐标点位于物品中心 */
-    font-size: 10px;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    box-shadow: 0 2px 8px rgba(48, 32, 16, 0.24);
+    transition: background 0.15s ease, box-shadow 0.15s ease;
 }
 .nav-btn:hover {
-    background: rgba(255,255,255,0.4);
+    background: #fdf8ec;
+    box-shadow: 0 3px 13px rgba(48, 32, 16, 0.32);
 }
 
 .nav-hint {
     position: absolute;
-    color: white;
+    color: #fdf6e8;
     font-size: 20px;
     line-height: 1;
-    opacity: 0.9;
+    opacity: 0.85;
     transform: translate(-50%, -50%);
     margin-top: 10px;
     pointer-events: none;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    text-shadow: 0 1px 3px rgba(40, 26, 12, 0.75);
 }
 
-/* UI：对话框与状态 */
+/* UI：对话框与状态
+   纸张手账：米白纸底 + 细褐描边 + 内嵌第二层细线 + 柔投影 */
 #dialogue-box {
     position: absolute;
     bottom: 20px;
@@ -261,17 +272,31 @@ body {
     transform: translateX(-50%);
     width: 65%;
     height: 60px;
-    background: rgba(255, 255, 255, 0.95);
-    border: 5px solid #9ad0ff;
-    color: #689cd1;
-    padding: 20px;
+    background: linear-gradient(180deg, rgba(255, 252, 245, 0.97) 0%, rgba(247, 238, 222, 0.97) 100%);
+    border: 1px solid rgba(120, 98, 72, 0.45);
+    border-radius: 3px;
+    color: #4a3d2d;
+    padding: 18px 22px;
     box-sizing: border-box;
     cursor: pointer;
     z-index: 500; /* 高于图片覆盖层，确保可点击 */
     font-size: large;
+    line-height: 1.6;
     display: flex;
     align-items: center;
-    box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6);
+    letter-spacing: 0.01em;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset,
+                0 8px 22px rgba(48, 32, 16, 0.34),
+                0 1px 3px rgba(48, 32, 16, 0.2);
+}
+
+#dialogue-box::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px solid rgba(120, 98, 72, 0.16);
+    border-radius: 2px;
+    pointer-events: none;
 }
 
 #dialogue-text {
@@ -370,10 +395,12 @@ body {
     right: 20px;
     font-size: 12px;
     cursor: pointer;
-    color: white;
-    background: rgba(0,0,0,0.5);
-    padding: 10px;
-    border-radius: 5px;
+    color: #4a3d2d;
+    background: rgba(252, 246, 234, 0.86);
+    padding: 8px 10px;
+    border: 1px solid rgba(120, 98, 72, 0.5);
+    border-radius: 3px;
+    box-shadow: 0 2px 8px rgba(48, 32, 16, 0.24);
 }
 
 #hide-btn {
@@ -382,10 +409,12 @@ body {
     right: 70px; /* 靠近右上角，避免与静音按钮重叠 */
     font-size: 12px;
     cursor: pointer;
-    color: white;
-    background: rgba(0,0,0,0.5);
-    padding: 10px;
-    border-radius: 5px;
+    color: #4a3d2d;
+    background: rgba(252, 246, 234, 0.86);
+    padding: 8px 10px;
+    border: 1px solid rgba(120, 98, 72, 0.5);
+    border-radius: 3px;
+    box-shadow: 0 2px 8px rgba(48, 32, 16, 0.24);
     z-index: 200; /* 高于互动点和对话框 */
 }
 
@@ -916,11 +945,14 @@ body.fade-out {
 /* 调试信息样式 */
 .debug-info {
     position: absolute;
-    background: rgba(0, 0, 0, 0.5);
-    color: white;
-    font-size: 15px;
-    padding: 2px 4px;
-    border-radius: 3px;
+    background: rgba(252, 246, 234, 0.86);
+    color: #4a3d2d;
+    font-size: 13px;
+    padding: 3px 7px;
+    border-radius: 2px;
+    border: 1px solid rgba(120, 98, 72, 0.35);
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(48, 32, 16, 0.2);
     pointer-events: none;
 }
 
