@@ -542,13 +542,13 @@ test('多句对话的物品会循环回第一句，不停在最后一句', async
     await page.waitForTimeout(300);
 
     const texts = await page.evaluate(() => {
-        const cfg = window.GAME_CONFIG.interactions.find((i) => i.id === 'blanket');
+        const cfg = window.GAME_CONFIG.interactions.find((i) => i.id === 'bedroom-window');
         return cfg.texts.slice();
     });
-    expect(texts.length, '毛毯要有多句台词，这条测试才有意义').toBeGreaterThan(1);
+    expect(texts.length, '卧室窗户要有多句台词，这条测试才有意义').toBeGreaterThan(1);
 
     const readAfterClick = async () => {
-        await page.evaluate(() => document.getElementById('blanket').click());
+        await page.evaluate(() => document.getElementById('bedroom-window').click());
         await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 8000 }).catch(() => {});
         await page.waitForTimeout(120);
         return (await page.evaluate(() => document.getElementById('dialogue-text').innerText)).trim();
@@ -939,6 +939,36 @@ test('谜题链：电钢琴掀布 → 拿琴键', async ({ page }) => {
     expect(state.lifted, '选择“是”后布应该被掀开').toBe(true);
     expect(state.revealed, '掀布后再点应揭示琴键').toBe(true);
     expect(state.items).toContain('electric-piano');
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
+
+// 新增的两个可点物件：地毯（客厅底图大件）与卧室的窗户
+test('客厅地毯与卧室窗户能点出配置里的台词', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+
+    const cases = [
+        { scene: 'livingroom', id: 'rug' },
+        { scene: 'bedroom', id: 'bedroom-window' },
+    ];
+    for (const item of cases) {
+        await enterScene(page, item.scene);
+        const expected = await page.evaluate((id) => {
+            const cfg = window.GAME_CONFIG.interactions.find((i) => i.id === id);
+            return cfg ? cfg.texts[0] : null;
+        }, item.id);
+        expect(expected, `${item.id} 应该配了台词`).toBeTruthy();
+        await clickObj(page, item.id);
+        const shown = await page.evaluate(() => ({
+            hidden: document.getElementById('dialogue-box').classList.contains('hidden'),
+            text: document.getElementById('dialogue-text').innerText.trim(),
+        }));
+        expect(shown.hidden, `${item.id} 点了应该弹对话框`).toBe(false);
+        expect(expected.startsWith(shown.text.slice(0, 8)) || shown.text.startsWith(expected.slice(0, 8)),
+            `${item.id} 台词应该和配置一致（实际「${shown.text.slice(0, 20)}」）`).toBe(true);
+    }
     expect(errors, '不应有未捕获异常').toEqual([]);
 });
 
