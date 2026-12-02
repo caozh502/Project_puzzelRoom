@@ -6,6 +6,11 @@ let loadingOverlay, progressFill, progressText;
 let interactivesHidden = false;
 
 // --- 资源预加载 ---
+// 首屏只等这几样：醒来后第一眼要看到的卧室图、礼物图，以及开场那几下点击会用到的声音。
+// 其余 30 多个资源等开场跑起来了再后台补（见 preloadRemainingAssets），否则首屏要拉十几 MB。
+const CRITICAL_IMAGE_IDS = ['gift'];
+const CRITICAL_AUDIO_KEYS = ['clickDotSfx', 'startDotSfx', 'wakeUpSfx', 'clickSfx', 'lightSfx'];
+
 function collectImageUrls() {
     const set = new Set();
     Object.values(SCENE_CONFIGS).forEach(scene => {
@@ -20,44 +25,88 @@ function collectAudioUrls() {
     return Object.values(AUDIO_SOURCES).filter(Boolean);
 }
 
-function preloadAssets(onProgress) {
-    const imageUrls = collectImageUrls();
-    const audioUrls = collectAudioUrls();
-    const total = imageUrls.length + audioUrls.length;
-    let loaded = 0;
+function collectCriticalImageUrls() {
+    const set = new Set();
+    const startScene = (SCENE_CONFIGS && SCENE_CONFIGS[START_SCENE]) || null;
+    const bg = startScene && startScene.background;
+    if (bg && bg.type === 'image' && bg.value) set.add(bg.value);
+    CRITICAL_IMAGE_IDS.forEach((id) => {
+        if (IMAGE_SOURCES[id]) set.add(IMAGE_SOURCES[id]);
+    });
+    return Array.from(set);
+}
 
+function loadImage(url) {
+    return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = url;
+    });
+}
+
+// 音频只走页面里那几个 <audio> 元素，不再另起 new Audio()：
+// 同一文件被 2-3 条加载路径各拉一遍，是之前首屏 11.6MB 音频的来源。
+function loadAudioElement(key) {
+    const el = document.getElementById(AUDIO_ELEMENT_IDS[key]);
+    const url = AUDIO_SOURCES[key];
+    if (!el || !url) return Promise.resolve(false);
+    return new Promise(resolve => {
+        let done = false;
+        const finish = (ok) => {
+            if (done) return;
+            done = true;
+            el.removeEventListener('canplaythrough', onOk);
+            el.removeEventListener('loadeddata', onOk);
+            el.removeEventListener('error', onFail);
+            resolve(ok);
+        };
+        const onOk = () => finish(true);
+        const onFail = () => finish(false);
+        el.addEventListener('canplaythrough', onOk, { once: true });
+        el.addEventListener('loadeddata', onOk, { once: true });
+        el.addEventListener('error', onFail, { once: true });
+        el.preload = 'auto';
+        if (el.getAttribute('src') !== url) el.src = url;
+        try { el.load(); } catch (_) {}
+    });
+}
+
+function preloadAssets(onProgress) {
+    const images = collectCriticalImageUrls();
+    const audioKeys = CRITICAL_AUDIO_KEYS.filter(key => AUDIO_SOURCES[key]);
+    const total = images.length + audioKeys.length;
+    let loaded = 0;
     const notify = () => {
         if (typeof onProgress === 'function') onProgress(loaded, total);
     };
-
-    const imgPromises = imageUrls.map(url => new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => { loaded++; notify(); resolve(true); };
-        img.onerror = () => { loaded++; notify(); resolve(false); };
-        img.src = url;
-    }));
-
-    const audioPromises = audioUrls.map(url => new Promise(resolve => {
-        const a = new Audio();
-        a.preload = 'auto';
-        const done = () => { loaded++; notify(); resolve(true); cleanup(); };
-        const fail = () => { loaded++; notify(); resolve(false); cleanup(); };
-        const cleanup = () => {
-            a.removeEventListener('canplaythrough', done);
-            a.removeEventListener('loadeddata', done);
-            a.removeEventListener('loadedmetadata', done);
-            a.removeEventListener('error', fail);
-        };
-        a.addEventListener('canplaythrough', done, { once: true });
-        a.addEventListener('loadeddata', done, { once: true });
-        a.addEventListener('loadedmetadata', done, { once: true });
-        a.addEventListener('error', fail, { once: true });
-        a.src = url;
-        try { a.load(); } catch (_) {}
-    }));
+    const done = () => { loaded++; notify(); };
 
     notify();
-    return Promise.all([...imgPromises, ...audioPromises]);
+    const jobs = [
+        ...images.map(url => loadImage(url).then(done)),
+        ...audioKeys.map(key => loadAudioElement(key).then(done)),
+    ];
+    return Promise.all(jobs);
+}
+
+// 剩下的图与音频：开场这几秒里悄悄补完，玩家走到哪个房间都不用等
+function preloadRemainingAssets() {
+    const criticalImages = new Set(collectCriticalImageUrls());
+    const restImages = collectImageUrls().filter(url => !criticalImages.has(url));
+    const restAudio = Object.keys(AUDIO_ELEMENT_IDS)
+        .filter(key => AUDIO_SOURCES[key] && !CRITICAL_AUDIO_KEYS.includes(key));
+    // 环境音（鸟类/水声）走 Web Audio 那条链路自己 fetch，先把它排上
+    if (typeof prepareAmbientAudio === 'function') prepareAmbientAudio();
+    const runImages = () => restImages.reduce(
+        (chain, url) => chain.then(() => loadImage(url)),
+        Promise.resolve(),
+    );
+    const runAudio = () => restAudio.reduce(
+        (chain, key) => chain.then(() => loadAudioElement(key)),
+        Promise.resolve(),
+    );
+    return runImages().then(runAudio);
 }
 
 // --- 初始化模块 ---
@@ -125,6 +174,9 @@ document.addEventListener('DOMContentLoaded', () => {
     preloadAssets(updateLoadingProgress).then(() => {
         hideLoadingOverlay();
         startGame();
+
+        // 首屏已经能玩了，剩下的资源趁开场这几秒补完（不阻塞任何交互）
+        setTimeout(() => { preloadRemainingAssets(); }, 1200);
 
         // 调试快捷键：Alt+Q 通关，ESC 退出照片循环
         window.addEventListener('keydown', (event) => {

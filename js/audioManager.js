@@ -3,6 +3,33 @@
 // 使用 var 暴露到全局作用域，供其他模块直接引用
 
 // --- 音频元素引用（全局可见）---
+// 音频 key → <audio> 元素 id。预加载必须复用这几个元素，
+// 另起 new Audio() 会把同一文件重复下载（实测 23 个音频被拉 2-3 次）。
+var AUDIO_ELEMENT_IDS = {
+    detectiveBGM: 'detective-bgm',
+    clickSfx: 'click-sfx',
+    clickDotSfx: 'clickdot-sfx',
+    lightSfx: 'light-sfx',
+    startDotSfx: 'startdot-sfx',
+    wakeUpSfx: 'wake-up-sfx',
+    doorOpenSfx: 'door-open-sfx',
+    footStepsSfx: 'footsteps-sfx',
+    guitarSfx: 'guitar-sfx',
+    violinSfx: 'violin-sfx',
+    pianoSfx: 'piano-sfx',
+    birdsChirpingSfx: 'birds-chirping-sfx',
+    bookOpenSfx: 'book-open-sfx',
+    clothRemoveSfx: 'cloth-remove-sfx',
+    showerSfx: 'shower-sfx',
+    finalBgm: 'final-bgm',
+    drawerCloseSfx: 'drawer-close-sfx',
+    drillScrewSfx: 'drill-screw-sfx',
+    fridgeOpenSfx: 'fridge-open-sfx',
+    fridgeCloseSfx: 'fridge-close-sfx',
+    openBottleSfx: 'open-bottle-sfx',
+    drinkSojuSfx: 'drink-soju-sfx',
+    findOpenerSfx: 'find-opener-sfx'
+};
 var detectiveBGM, clickSfx, clickDotSfx, lightSfx, startDotSfx, wakeUpSfx, doorOpenSfx, footStepsSfx;
 var guitarSfx, violinSfx, pianoSfx, showerSfx, birdsChirpingSfx, drawerCloseSfx, drillScrewSfx;
 var fridgeOpenSfx, fridgeCloseSfx, openBottleSfx, drinkSojuSfx, findOpenerSfx, clothRemoveSfx, finalBgm, bookOpenSfx;
@@ -141,7 +168,10 @@ function initAudio() {
         const cfg = AUDIO_CONFIGS[key];
         const src = AUDIO_SOURCES[key];
         if (!el) return;
-        if (typeof src === 'string' && src.length > 0) {
+        if (typeof src === 'string' && src.length > 0 && el.getAttribute('src') !== src) {
+            // preload='none'：初始化阶段不把 23 个音频一起拉下来，
+            // 谁先下、谁后台补，由 script.js 的首屏预载与后台预载决定
+            el.preload = 'none';
             el.src = src;
         }
         if (!cfg) return;
@@ -151,6 +181,14 @@ function initAudio() {
             safePlay(el);
         }
     });
+
+    // 卧室一睁眼就要有鸟叫：这条 438KB 的音轨仍在 init 阶段解码，
+    // 只有浴室水声（588KB，进走廊才用）留到后台预载
+    if (AUDIO_SOURCES.birdsChirpingSfx) {
+        const birdsCfg = AUDIO_CONFIGS.birdsChirpingSfx;
+        prepareGaplessLoop('birdsChirpingSfx', AUDIO_SOURCES.birdsChirpingSfx,
+            (birdsCfg && typeof birdsCfg.volume === 'number') ? birdsCfg.volume : 0.28);
+    }
 
     const muteBtn = document.getElementById('mute-btn');
     if (muteBtn) {
@@ -171,18 +209,19 @@ function initAudio() {
         });
     }
 
-    // 循环音轨提前解码，进场景时就不用等
+}
+
+// 环境音（浴室水声、卧室鸟叫）和可能用到的开场音乐：不进首屏预载，
+// 等开场跑起来后由 script.js 的 preloadRemainingAssets() 调这里补上。
+function prepareAmbientAudio() {
     const vol = (key, fallback) => {
         const cfg = AUDIO_CONFIGS[key];
         return (cfg && typeof cfg.volume === 'number') ? cfg.volume : fallback;
     };
     prepareGaplessLoop('showerSfx', AUDIO_SOURCES.showerSfx, vol('showerSfx', 0.5));
     prepareGaplessLoop('birdsChirpingSfx', AUDIO_SOURCES.birdsChirpingSfx, vol('birdsChirpingSfx', 0.28));
-    // 开场音乐：涟漪要跟着它的响度起伏，所以提前解码好、走带分析的 Web Audio 链路
-    // （ENABLE_INTRO_MUSIC 关掉时不预加载，免得白白多下一次 2.5MB）
     if (ENABLE_INTRO_MUSIC) prepareIntroMusic(AUDIO_SOURCES.detectiveBGM, vol('detectiveBGM', 0.35) * 0.8);
 }
-
 // --- 开场音乐（带实时响度分析，供涟漪驱动）---
 var introMusic = null;
 
@@ -330,6 +369,10 @@ function prepareGaplessLoop(key, url, volume) {
     if (!ctx || !url) return null;
     const entry = { ready: false, buffer: null, volume, source: null, gain: null };
     gaplessLoops[key] = entry;
+    if (pendingGaplessWanted[key]) {
+        delete pendingGaplessWanted[key];
+        entry.wanted = true;
+    }
     fetch(url)
         .then((r) => r.arrayBuffer())
         .then((buf) => ctx.decodeAudioData(buf))
@@ -346,9 +389,16 @@ function prepareGaplessLoop(key, url, volume) {
     return entry;
 }
 
+// 环境音可能在解码还没开始前就被要求播放（比如 skipIntro 直接进卧室）：
+// 先把请求记下来，等 prepareGaplessLoop 建好条目、解码完成时自动补播
+var pendingGaplessWanted = {};
+
 function startGaplessLoop(key) {
     const entry = gaplessLoops[key];
-    if (!entry) return false;
+    if (!entry) {
+        pendingGaplessWanted[key] = true;
+        return false;
+    }
     entry.wanted = true;
     if (!entry.ready) return false;
     const ctx = getAudioCtx();

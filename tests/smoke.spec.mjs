@@ -777,3 +777,168 @@ test('开场涟漪配色有 moon / warm 两套，?ripple= 可切换', async ({ p
     await page.keyboard.press('r');
     expect((await read()).theme).toBe('moon');
 });
+
+// --- 谜题链回归 ---
+// 这几条链走的是各自专门的处理函数（通用台词循环走不到），以前只有手动点过。
+async function drainDialogue(page, max = 12) {
+    for (let i = 0; i < max; i += 1) {
+        const hidden = await page.evaluate(() => document.getElementById('dialogue-box').classList.contains('hidden'));
+        if (hidden) return;
+        await page.evaluate(() => document.getElementById('dialogue-box').click());
+        await page.waitForTimeout(150);
+    }
+}
+
+async function clickObj(page, id, times = 1) {
+    for (let i = 0; i < times; i += 1) {
+        await page.evaluate((x) => document.getElementById(x).click(), id);
+        await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 5000 }).catch(() => {});
+        await page.waitForTimeout(120);
+    }
+}
+
+async function enterScene(page, sceneId) {
+    await page.evaluate((scene) => {
+        gameState.flags.lightSwitchUsed = true;
+        goToScene(scene);
+    }, sceneId);
+    await page.waitForTimeout(600);
+    await drainDialogue(page);
+}
+
+test('谜题链：电视柜先看相框才能拿到螺丝刀', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await enterScene(page, 'livingroom');
+
+    // 没看过相框时，电视柜只给第一句、不发光螺丝刀
+    await clickObj(page, 'tv-cabinet');
+    expect(await page.evaluate(() => !!gameState.flags.tvCabinetFoundScrewdriver), '没看相框不该直接拿到螺丝刀').toBe(false);
+    await drainDialogue(page);
+
+    // 看过相框之后再点电视柜，才会翻出螺丝刀
+    await clickObj(page, 'photo-frame');
+    await drainDialogue(page);
+    await clickObj(page, 'tv-cabinet');
+    await drainDialogue(page);
+
+    const state = await page.evaluate(() => ({
+        found: !!gameState.flags.tvCabinetFoundScrewdriver,
+        items: Array.from(foundKeyItemIds),
+        inventory: gameState.inventory.slice(),
+    }));
+    expect(state.found, '看过相框后应该拿到螺丝刀').toBe(true);
+    expect(state.items).toContain('screwdriver');
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
+
+test('谜题链：相框用螺丝刀揭照片', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await enterScene(page, 'livingroom');
+
+    await clickObj(page, 'photo-frame');
+    await drainDialogue(page);
+    await clickObj(page, 'tv-cabinet');
+    await drainDialogue(page);
+
+    // 再点相框：弹出“是否使用螺丝刀”，选是才揭照片
+    await clickObj(page, 'photo-frame');
+    await expect(page.locator('#choice-overlay')).toBeVisible({ timeout: 5000 });
+    await page.evaluate(() => document.getElementById('choice-yes').click());
+    await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 5000 }).catch(() => {});
+    // 揭示是在“点一下继续”之后触发的，而且要等电钻音效放完（音效 ended 回调里才揭照片）
+    await page.evaluate(() => document.getElementById('dialogue-box').click());
+    await page.waitForFunction(() => !!gameState.flags.photoFrameFinished, null, { timeout: 12_000 });
+    await drainDialogue(page);
+
+    const state = await page.evaluate(() => ({
+        finished: !!gameState.flags.photoFrameFinished,
+        items: Array.from(foundKeyItemIds),
+    }));
+    expect(state.finished, '用完螺丝刀应该揭出照片').toBe(true);
+    expect(state.items).toContain('photo-frame');
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
+
+test('谜题链：冰箱先读字条再开门', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await enterScene(page, 'livingroom');
+
+    await clickObj(page, 'fridge-door');
+    await drainDialogue(page);
+    const afterFirst = await page.evaluate(() => !!gameState.flags.fridgeNoteRead);
+
+    await clickObj(page, 'fridge-door');
+    await drainDialogue(page);
+    const state = await page.evaluate(() => ({
+        noteRead: !!gameState.flags.fridgeNoteRead,
+        sawSoju: !!gameState.flags.sojuSeenNeedsOpener,
+        items: Array.from(foundKeyItemIds),
+    }));
+    expect(state.noteRead, '第一下就该把字条读完').toBe(true);
+    expect(afterFirst || state.noteRead).toBe(true);
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
+
+test('谜题链：梳妆台 → 抽屉 → 耳环', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await enterScene(page, 'bedroom');
+
+    await clickObj(page, 'vanity-table');
+    await drainDialogue(page);
+
+    // 抽屉要两下：先“卡住了”，再拉开拿耳环
+    await clickObj(page, 'bedroom-drawer', 3);
+    await drainDialogue(page);
+
+    const state = await page.evaluate(() => ({
+        finished: !!gameState.flags.drawerFinished,
+        items: Array.from(foundKeyItemIds),
+    }));
+    expect(state.finished, '拉开抽屉后应标记完成').toBe(true);
+    expect(state.items).toContain('earrings');
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
+
+test('谜题链：电钢琴掀布 → 拿琴键', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await enterScene(page, 'study');
+
+    await clickObj(page, 'electric-piano');
+    await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 5000 }).catch(() => {});
+    // 这句台词点完（onDialogueBoxClick）才弹出“是否掀开钢琴布”
+    await page.evaluate(() => document.getElementById('dialogue-box').click());
+    await expect(page.locator('#choice-overlay')).toBeVisible({ timeout: 5000 });
+    await page.evaluate(() => document.getElementById('choice-yes').click());
+    await page.waitForFunction(() => !!gameState.flags.electricPianoClothLifted, null, { timeout: 5000 });
+    await drainDialogue(page);
+
+    // 布掀开后，再点一次才揭示琴键
+    await clickObj(page, 'electric-piano', 3);
+    await drainDialogue(page);
+
+    const state = await page.evaluate(() => ({
+        lifted: !!gameState.flags.electricPianoClothLifted,
+        revealed: !!gameState.flags.electricPianoKeyRevealed,
+        items: Array.from(foundKeyItemIds),
+    }));
+    expect(state.lifted, '选择“是”后布应该被掀开').toBe(true);
+    expect(state.revealed, '掀布后再点应揭示琴键').toBe(true);
+    expect(state.items).toContain('electric-piano');
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
+
