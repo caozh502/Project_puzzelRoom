@@ -41,6 +41,17 @@ const ENABLE_INTRO_SCENE = !SKIP_INTRO;
 // 关掉：侦探 BGM 留给“第一次进走廊”起播，梦醒阶段只留心跳节拍（避免同一首曲子听两遍）
 const ENABLE_INTRO_MUSIC = false;
 
+// 开场节拍涟漪的配色主题：
+//   'moon' = 冷月光（冷环 + 暖内边，和暖白星芒冷暖对比，默认）
+//   'warm' = 全暖单色（琥珀环，和星芒同一光源）
+// 临时对比：地址栏加 ?ripple=warm / ?ripple=moon，或在开场时按 R 键切换
+const RIPPLE_THEME_PARAM = typeof location !== 'undefined'
+    ? new URLSearchParams(location.search).get('ripple')
+    : null;
+const INTRO_RIPPLE_THEME = (RIPPLE_THEME_PARAM === 'warm' || RIPPLE_THEME_PARAM === 'moon')
+    ? RIPPLE_THEME_PARAM
+    : 'moon';
+
 // --- 核心游戏状态 ---
 const gameState = {
     inventory: [],

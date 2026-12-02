@@ -751,3 +751,28 @@ test('房间引导台词开着时，点物品也会立刻响应', async ({ page 
 
     expect(errors, '不应有未捕获异常').toEqual([]);
 });
+
+// 开场涟漪配色开关：默认 moon，?ripple=warm 切暖色，两者 CSS 变量不同
+test('开场涟漪配色有 moon / warm 两套，?ripple= 可切换', async ({ page }) => {
+    const read = async () => page.evaluate(() => ({
+        theme: document.body.dataset.ripple,
+        ring: getComputedStyle(document.body).getPropertyValue('--ripple-ring').trim(),
+    }));
+
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    const moon = await read();
+    expect(moon.theme).toBe('moon');
+    expect(moon.ring).toContain('212, 224, 255');
+
+    await page.goto(baseURL + '/?ripple=warm');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    const warm = await read();
+    expect(warm.theme).toBe('warm');
+    expect(warm.ring).toContain('250, 238, 212');
+    expect(warm.ring).not.toBe(moon.ring);
+
+    // 开场时按 R 能现场切回去（不刷新页面）
+    await page.keyboard.press('r');
+    expect((await read()).theme).toBe('moon');
+});

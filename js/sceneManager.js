@@ -932,21 +932,36 @@ function tickIntroMusic() {
     introBeatRaf = requestAnimationFrame(tickIntroMusic);
 }
 
+// 涟漪配色主题：只写 body 的 data 属性，颜色全部在 CSS 变量里
+function applyIntroRippleTheme(theme) {
+    document.body.dataset.ripple = theme === 'warm' ? 'warm' : 'moon';
+}
+
 function transitionIntroToGift() {
     if (introGiftShown) return;
     introGiftShown = true;
     stopIntroBeatLoop();
 
+    // 涟漪晚 300ms 再淡：让最后一次心跳的圈先走完，节奏不在半空中被掐掉
     if (introRippleLoader) {
-        introRippleLoader.style.transition = 'opacity 1.2s ease';
+        introRippleLoader.style.transition = 'opacity 0.9s ease 0.3s';
         introRippleLoader.style.opacity = '0';
     }
+    // 星芒退场交给 CSS 的两段式 keyframes（先吸气再膨胀），不再用 inline transition
     if (startDot) {
-        startDot.style.transition = 'opacity 1.2s ease, transform 1.2s ease';
-        startDot.style.opacity = '0';
-        startDot.style.transform = 'translate(-50%, -50%) scale(3.4)';
+        startDot.style.animation = '';
+        startDot.classList.add('exiting');
     }
-    setTimeout(() => { revealIntroGift(); }, 1000);
+    const bloom = document.getElementById('intro-bloom');
+    if (bloom) {
+        bloom.classList.remove('burst');
+        void bloom.offsetWidth;   // 强制重排，连点也能重新触发
+        bloom.classList.add('burst');
+    }
+
+    // 700ms：星芒已经撑开、白闪还在发光，礼物图从光里淡出来（2s 淡入），
+    // 和星芒的尾巴交叉过渡，不留纯黑的那一两帧
+    setTimeout(() => { revealIntroGift(); }, 700);
 }
 
 function handleStartDotClick() {
@@ -1107,7 +1122,16 @@ function initIntroScene() {
     }
 
     setupIntroRippleStates();
+    applyIntroRippleTheme(INTRO_RIPPLE_THEME);
     if (startDot) {
         startDot.addEventListener('click', handleStartDotClick);
     }
+    // 开场时按 R 现场切两套涟漪配色，方便对比（?ripple=warm 直接指定也行）
+    document.addEventListener('keydown', (event) => {
+        if (!introPhase) return;
+        if (event.key !== 'r' && event.key !== 'R') return;
+        const next = document.body.dataset.ripple === 'warm' ? 'moon' : 'warm';
+        applyIntroRippleTheme(next);
+        console.log('[intro] ripple theme →', next);
+    });
 }
