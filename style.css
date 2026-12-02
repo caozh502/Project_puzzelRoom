@@ -142,6 +142,29 @@ body {
 .ripple-loader.count-3 div:nth-child(n+4) { display: none; }
 .ripple-loader.count-4 div:nth-child(n+5) { display: none; }
 
+/* 随音乐节拍生成的涟漪：强度（--strength 0..1）决定描边粗细、扩散范围与寿命 */
+.ripple-loader div.beat-ripple {
+    border-width: calc(5px + 11px * var(--strength, 0.5));
+    border-color: #9a9df0;
+    box-shadow: 0 0 calc(10px + 26px * var(--strength, 0.5)) rgba(141, 144, 234, calc(0.10 + 0.22 * var(--strength, 0.5)));
+    animation: beatRipple var(--beat-ring-duration, 2.4s) cubic-bezier(0.16, 0.7, 0.3, 1) forwards;
+    will-change: transform, opacity;
+}
+
+@keyframes beatRipple {
+    0% {
+        opacity: 0;
+        transform: scale(0.03);
+    }
+    9% {
+        opacity: calc(0.4 + 0.55 * var(--strength, 0.5));
+    }
+    100% {
+        opacity: 0;
+        transform: scale(calc(0.55 + 0.6 * var(--strength, 0.5)));
+    }
+}
+
 /* 互动与导航 */
 .interactive-obj {
     position: absolute; /* 核心：允许通过 top/left 指定位置 */
@@ -451,6 +474,9 @@ body {
     background:
         radial-gradient(circle at 50% 47%, rgba(154, 208, 255, 0.14) 0%, rgba(96, 104, 180, 0.07) 32%, rgba(0, 0, 0, 0) 64%),
         radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 36%, rgba(0, 0, 0, 0.78) 100%);
+    /* --beat 由开场音乐响度实时写入：整块黑幕跟着音乐一起呼吸 */
+    opacity: calc(0.55 + 0.85 * var(--beat, 0));
+    transition: opacity 90ms linear;
 }
 
 #scene-intro::after {
@@ -647,14 +673,14 @@ body.dream-lines #dialogue-box.show-next #dialogue-text::after {
     opacity: 0;
 }
 
-/* 隐藏模式下物品与门都不可见，但精确热区仍保留悬停提示，玩家能看出哪里可点 */
-.hide-interactives .poly-hit:hover {
-    opacity: 1;
-    background: rgba(255, 255, 255, 0.3);
-}
-
+/* 隐藏模式下物品与门都不画高亮：这个模式是给"干净看画"用的，
+   鼠标扫过去不该有任何方块/气泡冒出来 */
 .hide-interactives .nav-btn {
     opacity: 0;
+}
+
+.hide-interactives #hover-hint {
+    display: none !important;
 }
 
 .hide-interactives .debug-info {

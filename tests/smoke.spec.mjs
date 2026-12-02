@@ -345,3 +345,86 @@ test('默认从梦醒开场进入，?skipIntro=1 直接进卧室', async ({ page
     await page.waitForTimeout(400);
     expect(await page.evaluate(() => (document.querySelector('.scene.active') || {}).id)).toBe('scene-bedroom');
 });
+
+test('点光点后涟漪跟着音乐起步，到点切到礼物', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.waitForFunction(() => introMusic && introMusic.ready, null, { timeout: 30_000 });
+
+    // 缩短涟漪阶段，别让测试真的等 13 秒
+    await page.evaluate(() => { INTRO_RIPPLE_MS = 2000; INTRO_RIPPLE_MAX_MS = 4000; });
+
+    const box = await page.locator('#start-dot').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+    await page.waitForFunction(() => isIntroMusicPlaying(), null, { timeout: 5000 });
+    const music = await page.evaluate(() => ({
+        ready: !!introMusic.buffer,
+        volume: introMusic.volume,
+        level: getIntroMusicLevel(),
+    }));
+    expect(music.ready).toBe(true);
+    expect(music.volume, '开场音乐要听得见').toBeGreaterThan(0.1);
+
+    await page.waitForFunction(() => document.querySelectorAll('.beat-ripple').length > 0, null, { timeout: 8000 });
+    const rings = await page.evaluate(() => document.querySelectorAll('.beat-ripple').length);
+    expect(rings).toBeGreaterThan(0);
+
+    await expect(page.locator('#image-overlay')).toBeVisible({ timeout: 12_000 });
+});
+
+test('点右上角的眼睛之后，鼠标划过物品不再高亮', async ({ page }) => {
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.evaluate(() => {
+        document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
+        goToScene('livingroom');
+        closeDialogueBox();
+    });
+    await page.waitForTimeout(400);
+
+    const pt = await page.evaluate(() => {
+        const el = document.getElementById('tv-cabinet');
+        const r = el.getBoundingClientRect();
+        for (let gy = 0.2; gy <= 0.8; gy += 0.05) {
+            for (let gx = 0.2; gx <= 0.8; gx += 0.05) {
+                const x = r.left + r.width * gx;
+                const y = r.top + r.height * gy;
+                if (document.elementFromPoint(x, y) === el) return { x, y };
+            }
+        }
+        return null;
+    });
+    expect(pt).not.toBeNull();
+
+    const style = () => page.evaluate(() => {
+        const s = getComputedStyle(document.getElementById('tv-cabinet'));
+        return { opacity: +s.opacity, bg: s.backgroundColor };
+    });
+
+    // 正常模式：悬停有高亮
+    await page.mouse.move(pt.x, pt.y);
+    await page.waitForTimeout(250);
+    expect((await style()).bg).toBe('rgba(255, 255, 255, 0.3)');
+
+    // 点眼睛隐藏互动框后：悬停不再有任何高亮
+    await page.click('#hide-btn');
+    await page.waitForTimeout(250);
+    expect(await page.evaluate(() => document.body.classList.contains('hide-interactives'))).toBe(true);
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(150);
+    await page.mouse.move(pt.x, pt.y);
+    await page.waitForTimeout(300);
+    expect((await style()).opacity, '隐藏模式下悬停应该是完全不可见').toBe(0);
+
+    // 再点回来，高亮恢复
+    await page.click('#hide-btn');
+    await page.waitForTimeout(250);
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(150);
+    await page.mouse.move(pt.x, pt.y);
+    await page.waitForTimeout(250);
+    const back = await style();
+    expect(back.opacity).toBe(1);
+    expect(back.bg).toBe('rgba(255, 255, 255, 0.3)');
+});

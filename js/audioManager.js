@@ -157,6 +157,9 @@ function initAudio() {
                 if (entry && entry.gain) entry.gain.gain.value = isMuted ? 0 : entry.volume;
                 if (!isMuted && entry && entry.wanted) startGaplessLoop(key);
             });
+            if (introMusic && introMusic.gain) {
+                introMusic.gain.gain.value = isMuted ? 0 : introMusic.volume;
+            }
             muteBtn.textContent = isMuted ? '🔇' : '🔊';
         });
     }
@@ -168,6 +171,103 @@ function initAudio() {
     };
     prepareGaplessLoop('showerSfx', AUDIO_SOURCES.showerSfx, vol('showerSfx', 0.5));
     prepareGaplessLoop('birdsChirpingSfx', AUDIO_SOURCES.birdsChirpingSfx, vol('birdsChirpingSfx', 0.28));
+    // 开场音乐：涟漪要跟着它的响度起伏，所以提前解码好、走带分析的 Web Audio 链路
+    prepareIntroMusic(AUDIO_SOURCES.detectiveBGM, vol('detectiveBGM', 0.35) * 0.8);
+}
+
+// --- 开场音乐（带实时响度分析，供涟漪驱动）---
+var introMusic = null;
+
+function prepareIntroMusic(url, volume) {
+    if (introMusic) return introMusic;
+    const ctx = getAudioCtx();
+    if (!ctx || !url) return null;
+    const entry = { ready: false, buffer: null, volume: volume || 0.28, source: null, gain: null, analyser: null, data: null, wanted: false };
+    introMusic = entry;
+    fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((buf) => ctx.decodeAudioData(buf))
+        .then((decoded) => {
+            entry.buffer = trimSilentEnds(decoded, 0.004);
+            entry.analyser = ctx.createAnalyser();
+            entry.analyser.fftSize = 1024;
+            entry.data = new Uint8Array(entry.analyser.fftSize);
+            entry.ready = true;
+            if (entry.wanted) startIntroMusic();
+        })
+        .catch((err) => {
+            console.warn('[audio] 开场音乐解码失败，涟漪改用固定节拍:', err);
+            introMusic = null;
+        });
+    return entry;
+}
+
+function startIntroMusic() {
+    const entry = introMusic;
+    if (!entry) return false;
+    entry.wanted = true;
+    if (!entry.ready || entry.source) return !!entry.source;
+    const ctx = getAudioCtx();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') ctx.resume();
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const src = ctx.createBufferSource();
+    src.buffer = entry.buffer;
+    src.loop = true;
+    // 分析节点放在音量之前：淡入淡出不影响响度读数
+    src.connect(entry.analyser);
+    entry.analyser.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    // 3 秒淡入，别一上来就砸
+    gain.gain.linearRampToValueAtTime(isMuted ? 0 : entry.volume, ctx.currentTime + 3);
+    entry.source = src;
+    entry.gain = gain;
+    return true;
+}
+
+function isIntroMusicPlaying() {
+    return !!(introMusic && introMusic.source);
+}
+
+// 0..1 的瞬时响度（RMS），涟漪与光点呼吸都靠它
+function getIntroMusicLevel() {
+    const entry = introMusic;
+    if (!entry || !entry.analyser || !entry.source || !entry.data) return 0;
+    entry.analyser.getByteTimeDomainData(entry.data);
+    let sum = 0;
+    const n = entry.data.length;
+    for (let i = 0; i < n; i++) {
+        const v = (entry.data[i] - 128) / 128;
+        sum += v * v;
+    }
+    return Math.sqrt(sum / n);
+}
+
+function fadeOutIntroMusic(seconds) {
+    const entry = introMusic;
+    if (!entry || !entry.source) return;
+    const ctx = getAudioCtx();
+    const dur = typeof seconds === 'number' ? seconds : 1.8;
+    const src = entry.source;
+    const gain = entry.gain;
+    entry.source = null;
+    entry.gain = null;
+    entry.wanted = false;
+    if (ctx && gain) {
+        try {
+            const g = gain.gain;
+            g.cancelScheduledValues(ctx.currentTime);
+            g.setValueAtTime(g.value, ctx.currentTime);
+            g.linearRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        } catch (_) {}
+    }
+    setTimeout(() => {
+        try { src.stop(); } catch (_) {}
+        try { src.disconnect(); } catch (_) {}
+        try { gain.disconnect(); } catch (_) {}
+    }, dur * 1000 + 80);
 }
 
 // --- 无缝循环（Web Audio）---

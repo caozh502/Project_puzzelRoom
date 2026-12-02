@@ -439,6 +439,8 @@ function startWakeEffect(container, overlay, onUnblurEnd) {
     const activeScene = container.querySelector('.scene.active');
     // 睁眼音效与眨眼同时开始，声音的第一次起伏（0.4-0.65s）正好落在第一下睁眼上
     playSfx(wakeUpSfx);
+    // 梦境的主题随着睁眼化开，把房间还给鸟叫
+    if (typeof fadeOutIntroMusic === 'function') fadeOutIntroMusic(3.2);
     overlay.classList.remove('hidden');
     overlay.classList.add('wake-blink');
     container.classList.add('dimmed');
@@ -705,6 +707,7 @@ function handleLivingroomEntryExtras() {
 // --- 场景切换 ---
 function goToScene(sceneId) {
     hideHoverHint();
+    if (sceneId !== 'intro' && typeof stopIntroBeatLoop === 'function') stopIntroBeatLoop();
     document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
     const target = document.getElementById(`scene-${sceneId}`);
     if (target) target.classList.add('active');
@@ -788,46 +791,135 @@ function setupIntroRippleStates() {
     introGiftShown = false;
 }
 
+// 涟漪阶段时长：想更长/更短就改这里（毫秒）
+var INTRO_RIPPLE_MS = 13000;
+// 音乐没响或没解码成功时的兜底：到这个时间也强制过渡，并且用固定节拍出圈
+var INTRO_RIPPLE_MAX_MS = 15000;
+
+var introBeatRaf = null;
+var introBeatStart = 0;
+var introEma = 0;
+var introLastRingAt = 0;
+var introBeatCount = 0;
+
+function stopIntroBeatLoop() {
+    if (introBeatRaf) {
+        cancelAnimationFrame(introBeatRaf);
+        introBeatRaf = null;
+    }
+}
+
+// 出一圈涟漪：强度决定它扩得多远、描边多粗、活多久
+function spawnBeatRipple(strength) {
+    if (!introRippleLoader) return;
+    const rings = introRippleLoader.querySelectorAll('.beat-ripple');
+    if (rings.length > 32) rings[0].remove();
+    const s = Math.max(0.15, Math.min(1, strength));
+    const ring = document.createElement('div');
+    ring.className = 'beat-ripple';
+    ring.style.setProperty('--strength', s.toFixed(3));
+    ring.style.setProperty('--beat-ring-duration', (2.9 - 1.1 * s).toFixed(2) + 's');
+    ring.addEventListener('animationend', () => ring.remove(), { once: true });
+    introRippleLoader.appendChild(ring);
+}
+
+// 每帧读一次音乐的响度：光点跟着呼吸，响度跳起来就放一圈涟漪
+function tickIntroMusic() {
+    introBeatRaf = null;
+    if (introGiftShown || !introPhase) return;
+
+    const now = performance.now();
+    const t = now - introBeatStart;
+    const level = (typeof getIntroMusicLevel === 'function') ? getIntroMusicLevel() : 0;
+    const musicOn = (typeof isIntroMusicPlaying === 'function') ? isIntroMusicPlaying() : false;
+
+    // 中心光点随音量放大、发光
+    if (startDot) {
+        const k = Math.min(1, level * 12);
+        const scale = 1 + k * 1.3;
+        const glow = 12 + k * 30;
+        startDot.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+        startDot.style.boxShadow = `0 0 ${glow.toFixed(1)}px rgba(255,255,255,0.92), 0 0 ${(glow * 2).toFixed(1)}px rgba(150,160,255,0.5)`;
+        // 黑幕整体跟着音乐呼吸
+        const introSceneEl = document.getElementById('scene-intro');
+        if (introSceneEl) introSceneEl.style.setProperty('--beat', k.toFixed(3));
+    }
+
+    // 起拍检测：瞬时响度比慢包络高一截就算一下
+    introEma = introEma === 0 ? level : introEma * 0.86 + level * 0.14;
+    const ratio = level / Math.max(introEma, 0.004);
+    let isBeat = ratio > 1.18 && level > 0.012 && now - introLastRingAt > 320;
+
+    // 音乐不可用时的兜底节拍，别让这段变成死黑
+    if (!musicOn && t > 1200 && now - introLastRingAt > 900) {
+        isBeat = true;
+    }
+
+    if (isBeat) {
+        const s = (musicOn
+            ? 0.3 + Math.min(1, (ratio - 1.18) * 0.9) * 0.45 + Math.min(0.4, level * 6)
+            : 0.42);
+        introLastRingAt = now;
+        introBeatCount += 1;
+        spawnBeatRipple(s);
+    }
+
+    // 到点了，并且踩在拍子上再收，别在乐句中间断开
+    const due = t >= INTRO_RIPPLE_MS;
+    const hardStop = t >= INTRO_RIPPLE_MAX_MS;
+    if (hardStop || (due && isBeat)) {
+        transitionIntroToGift();
+        return;
+    }
+    introBeatRaf = requestAnimationFrame(tickIntroMusic);
+}
+
+function transitionIntroToGift() {
+    if (introGiftShown) return;
+    introGiftShown = true;
+    stopIntroBeatLoop();
+
+    if (introRippleLoader) {
+        introRippleLoader.style.transition = 'opacity 1.2s ease';
+        introRippleLoader.style.opacity = '0';
+    }
+    if (startDot) {
+        startDot.style.transition = 'opacity 1.2s ease, transform 1.2s ease';
+        startDot.style.opacity = '0';
+        startDot.style.transform = 'translate(-50%, -50%) scale(3.4)';
+    }
+    setTimeout(() => { revealIntroGift(); }, 1000);
+}
+
 function handleStartDotClick() {
     if (!introRippleLoader) {
         revealIntroGift();
         return;
     }
+    if (introBeatRaf || introGiftShown) return;   // 连点不要起两条循环
 
     playSfx(clickDotSfx);
 
-    introRippleLoader.style.setProperty('--ripple-duration', '1.2s');
-    introRippleLoader.style.setProperty('--ripple-delay-step', '0.45s');
+    // 静态脉动环退场，改成由音乐驱动的节拍环
+    introRippleLoader.querySelectorAll(':scope > div').forEach((d) => { d.style.display = 'none'; });
+    introRippleLoader.style.opacity = '1';
     introRippleLoader.classList.remove('count-1', 'count-2', 'count-3', 'count-4');
 
-    const lastRing = introRippleLoader.querySelector('div:nth-child(5)');
-    if (lastRing) {
-        if (lastRing._introOnIter) {
-            lastRing.removeEventListener('animationiteration', lastRing._introOnIter);
-        }
-        introRippleCycles = 0;
-        const onIter = () => {
-            introRippleCycles += 1;
-            // 2 圈就出梦话，原来 5 圈要干等 7.4 秒
-            if (introRippleCycles >= 2 && !introGiftShown) {
-                introGiftShown = true;
-                lastRing.removeEventListener('animationiteration', onIter);
-                lastRing._introOnIter = null;
-                introRippleLoader.style.animation = 'overlayFadeOut 1.5s forwards';
-                if (startDot) {
-                    startDot.style.animation = 'overlayFadeOut 1.5s forwards';
-                }
-                revealIntroGift();
-            }
-        };
-        lastRing._introOnIter = onIter;
-        lastRing.addEventListener('animationiteration', onIter);
-    } else {
-        revealIntroGift();
-    }
+    // 必须在这个点击手势里起播，否则会被自动播放策略拦掉
+    if (typeof startIntroMusic === 'function') startIntroMusic();
+
+    if (startDot) startDot.style.animation = 'none';
+
+    introBeatStart = performance.now();
+    introEma = 0;
+    introLastRingAt = 0;
+    introBeatCount = 0;
+    introGiftShown = false;
+    introBeatRaf = requestAnimationFrame(tickIntroMusic);
 }
 
 function revealIntroGift() {
+    stopIntroBeatLoop();
     if (startDotSfx) { startDotSfx.pause(); startDotSfx.currentTime = 0; }
     const giftSrc = IMAGE_SOURCES['gift'];
     const introCfg = SCENE_CONFIGS['intro'] || {};
