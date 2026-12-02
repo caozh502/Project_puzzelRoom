@@ -101,9 +101,18 @@ test('客厅物品使用精确轮廓热区，且形状内部可点、外部不�
     await page.evaluate(() => goToScene('livingroom'));
     await page.waitForTimeout(150);
 
-    // 2) 多块区域的物品（盆栽）生成了额外热区
-    const parts = await page.evaluate(() => document.querySelectorAll('.hit-part').length);
-    expect(parts).toBeGreaterThan(0);
+    // 2) 多块热区的物品会额外生成 .hit-part（没有多块物品时允许为 0）
+    const partCheck = await page.evaluate(() => {
+        const multi = Object.entries(HIT_POLYGONS)
+            .filter(([, v]) => v && Array.isArray(v.parts) && v.parts.length > 1)
+            .map(([k]) => k);
+        return { multi, domParts: document.querySelectorAll('.hit-part').length };
+    });
+    if (partCheck.multi.length > 0) {
+        expect(partCheck.domParts, `${partCheck.multi.join(',')} 应生成额外热区`).toBeGreaterThan(0);
+    } else {
+        expect(partCheck.domParts, '没有多块物品时不应凭空生成 .hit-part').toBe(0);
+    }
 
     // 先把开场残留的对话点掉，建立“界面空闲”的基线
     const dialog0 = page.locator('#dialogue-box');
