@@ -228,6 +228,54 @@ test('浴室水声用 Web Audio 无缝循环，开头 46ms 编码静音被掐掉
     expect(await page.evaluate(() => gaplessLoops.showerSfx.source)).toBeNull();
 });
 
+test('卧室自动播鸟叫，第一次点卧室的门才开始 BGM', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.evaluate(() => {
+        document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
+        goToScene('bedroom');
+        closeDialogueBox();
+    });
+    await page.waitForFunction(() => gaplessLoops.birdsChirpingSfx && gaplessLoops.birdsChirpingSfx.ready, null, { timeout: 20_000 });
+    await page.waitForFunction(() => gaplessLoops.birdsChirpingSfx.source !== null, null, { timeout: 5000 });
+
+    const birds = await page.evaluate(() => ({
+        gain: gaplessLoops.birdsChirpingSfx.gain.gain.value,
+        loop: gaplessLoops.birdsChirpingSfx.source.loop,
+        bgmPaused: document.getElementById('detective-bgm').paused,
+    }));
+    expect(birds.gain, '鸟叫应该有音量（配置里曾是 0）').toBeGreaterThan(0.1);
+    expect(birds.loop).toBe(true);
+    expect(birds.bgmPaused, '刚进卧室时 BGM 还没开始').toBe(true);
+
+    const pt = await page.evaluate(() => {
+        const el = document.getElementById('doorToHallwayFromBedroom');
+        const r = el.getBoundingClientRect();
+        for (let gy = 0.2; gy <= 0.8; gy += 0.05) {
+            for (let gx = 0.2; gx <= 0.8; gx += 0.05) {
+                const x = r.left + r.width * gx;
+                const y = r.top + r.height * gy;
+                if (document.elementFromPoint(x, y) === el) return { x, y };
+            }
+        }
+        return null;
+    });
+    expect(pt).not.toBeNull();
+    await page.mouse.click(pt.x, pt.y);
+    await page.waitForTimeout(600);
+
+    const after = await page.evaluate(() => ({
+        scene: (document.querySelector('.scene.active') || {}).id,
+        bgmPaused: document.getElementById('detective-bgm').paused,
+        bgmVolume: document.getElementById('detective-bgm').volume,
+        birdsPlaying: !!(gaplessLoops.birdsChirpingSfx && gaplessLoops.birdsChirpingSfx.source),
+    }));
+    expect(after.scene).toBe('scene-hallway');
+    expect(after.bgmPaused, '点过卧室的门之后 BGM 应该在播').toBe(false);
+    expect(after.bgmVolume).toBeGreaterThan(0.1);
+    expect(after.birdsPlaying, '离开卧室后鸟叫应停').toBe(false);
+});
+
 test('冰箱第一次点击先出字条，第二次点击才是打开冰箱看到饮料', async ({ page }) => {
     await page.goto(baseURL + '/');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });

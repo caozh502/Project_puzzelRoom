@@ -40,6 +40,12 @@ function showDialogue(text) {
     }
 
     diagBox.classList.remove('hidden');
+    // 梦话阶段每换一句都重放一次淡入，否则只有第一句有动画
+    if (document.body.classList.contains('dream-lines')) {
+        diagBox.style.animation = 'none';
+        void diagBox.offsetWidth;
+        diagBox.style.animation = '';
+    }
     gameState.isTyping = true;
     gameState.currentText = text;
     diagText.innerText = "";
@@ -123,6 +129,7 @@ function openImageOverlay(src, options = {}) {
     overlayImage.src = src;
     const isGiftImg = IMAGE_SOURCES && IMAGE_SOURCES['gift'] && src === IMAGE_SOURCES['gift'];
     overlayImage.classList.toggle('gift-image', !!isGiftImg);
+    imageOverlay.classList.toggle('dream-gift', !!isGiftImg);
     imageOverlay.classList.remove('hidden');
     imageOverlay.classList.toggle('fade-in', fadeIn);
     document.body.classList.add('image-open');
@@ -132,6 +139,7 @@ function closeImageOverlay() {
     if (!imageOverlay) return;
     imageOverlay.classList.add('hidden');
     imageOverlay.classList.remove('fade-in');
+    imageOverlay.classList.remove('dream-gift');
     document.body.classList.remove('image-open');
     if (overlayImage) overlayImage.classList.remove('gift-image');
     if (overlayImage) overlayImage.src = '';

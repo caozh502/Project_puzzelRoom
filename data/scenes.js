@@ -8,7 +8,7 @@ window.GAME_CONFIG = {
         visitedScenes: {}
     },
     audio: {
-        detectiveBGM: { volume: 0, loop: true, autoplay: false },
+        detectiveBGM: { volume: 0.35, loop: true, autoplay: false },
         finalBgm: { volume: 0.6, loop: false },
         clickSfx: { volume: 0.1 },
         lightSfx: { volume: 0.6 },
@@ -28,7 +28,7 @@ window.GAME_CONFIG = {
         openBottleSfx: { volume: 0.6 },
         drinkSojuSfx: { volume: 0.6 },
         findOpenerSfx: { volume: 0.3 },
-        birdsChirpingSfx: { volume: 0, loop: true },
+        birdsChirpingSfx: { volume: 0.28, loop: true },
         bookOpenSfx: { volume: 1 },
     },
     audioSources: {

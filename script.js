@@ -96,6 +96,8 @@ function startGame() {
     initChoiceUI();
     initInteractions();
     initDoorAudioForNavButtons();
+    initBedroomDoorBgmTrigger();
+    initAudioUnlockRetry();
     initIntroScene();
     updateInventory();
     checkLivingroomFinalBackground();

@@ -161,10 +161,13 @@ function initAudio() {
         });
     }
 
-    // 循环音轨提前解码，进走廊时就不用等
-    const showerVol = (AUDIO_CONFIGS.showerSfx && typeof AUDIO_CONFIGS.showerSfx.volume === 'number')
-        ? AUDIO_CONFIGS.showerSfx.volume : 0.5;
-    prepareGaplessLoop('showerSfx', AUDIO_SOURCES.showerSfx, showerVol);
+    // 循环音轨提前解码，进场景时就不用等
+    const vol = (key, fallback) => {
+        const cfg = AUDIO_CONFIGS[key];
+        return (cfg && typeof cfg.volume === 'number') ? cfg.volume : fallback;
+    };
+    prepareGaplessLoop('showerSfx', AUDIO_SOURCES.showerSfx, vol('showerSfx', 0.5));
+    prepareGaplessLoop('birdsChirpingSfx', AUDIO_SOURCES.birdsChirpingSfx, vol('birdsChirpingSfx', 0.28));
 }
 
 // --- 无缝循环（Web Audio）---
@@ -289,6 +292,46 @@ function stopShowerAudio() {
         showerSfx.pause();
         showerSfx.currentTime = 0;
     }
+}
+
+// 卧室鸟叫：同样走无缝循环
+function startBirdsAudio() {
+    const entry = gaplessLoops['birdsChirpingSfx'];
+    if (entry) {
+        entry.wanted = true;
+        startGaplessLoop('birdsChirpingSfx');
+        return;
+    }
+    if (isMuted) return;
+    if (birdsChirpingSfx) playSfx(birdsChirpingSfx);
+}
+
+function stopBirdsAudio() {
+    stopGaplessLoop('birdsChirpingSfx');
+    if (birdsChirpingSfx) {
+        birdsChirpingSfx.pause();
+        birdsChirpingSfx.currentTime = 0;
+    }
+}
+
+// 第一次点卧室的门，侦探 BGM 起播，之后一直循环
+function initBedroomDoorBgmTrigger() {
+    const btn = document.getElementById('doorToHallwayFromBedroom');
+    if (!btn) return;
+    btn.addEventListener('click', () => ensureDetectiveBgm());
+}
+
+// 浏览器要求先有用户交互才允许出声：第一次点击时补播当前场景的循环音
+function initAudioUnlockRetry() {
+    const retry = () => {
+        if (gameState.flags.audioUnlockRetried) return;
+        gameState.flags.audioUnlockRetried = true;
+        const active = document.querySelector('.scene.active');
+        if (isMuted || !active) return;
+        if (active.id === 'scene-bedroom') startBirdsAudio();
+        if (active.id === 'scene-hallway') startShowerAudio();
+    };
+    document.addEventListener('pointerdown', retry, { once: true });
 }
 
 function initDoorAudioForNavButtons() {

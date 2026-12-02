@@ -14,7 +14,7 @@ function setGiftBlur(step) {
     if (!overlayImage) return;
     const idx = Math.min(Math.max(step, 0), GIFT_BLUR_LEVELS.length - 1);
     overlayImage.style.transition = overlayImage.style.transition || 'filter 0.8s ease';
-    overlayImage.style.filter = `blur(${GIFT_BLUR_LEVELS[idx]}px)`;
+    overlayImage.style.filter = `blur(${GIFT_BLUR_LEVELS[idx]}px) drop-shadow(0 0 42px rgba(150,160,255,0.38))`;
 }
 
 function advanceGiftBlurState() {
@@ -662,6 +662,7 @@ function startIntroExitEffects() {
 
 function handleIntroComplete() {
     if (!introPhase) return;
+    document.body.classList.remove('dream-lines');
     if (imageOverlay) {
         imageOverlay.classList.add('hidden');
     }
@@ -716,14 +717,9 @@ function goToScene(sceneId) {
     }
 
     if (sceneId === 'bedroom') {
-        if (birdsChirpingSfx) {
-            playSfx(birdsChirpingSfx);
-        }
+        startBirdsAudio();
     } else {
-        if (birdsChirpingSfx) {
-            birdsChirpingSfx.pause();
-            birdsChirpingSfx.currentTime = 0;
-        }
+        stopBirdsAudio();
     }
 
     const sceneConfig = SCENE_CONFIGS[sceneId];
@@ -841,6 +837,7 @@ function revealIntroGift() {
     gameState.flags.giftFadeOutStarted = false;
     gameState.flags.giftBlurActive = true;
     gameState.flags.giftBlurStep = 0;
+    document.body.classList.add('dream-lines');   // 梦话改成居中大字
 
     if (giftSrc) {
         openImageOverlay(giftSrc, { fadeIn: true });
@@ -882,6 +879,7 @@ function fadeOutIntroGift() {
             dialogue.classList.remove('show-next');
         }
         document.body.classList.remove('image-open');
+        document.body.classList.remove('dream-lines');
         gameState.flags.giftSequenceActive = false;
         gameState.flags.giftBlurActive = false;
         gameState.flags.giftBlurStep = 0;
