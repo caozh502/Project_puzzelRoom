@@ -1,6 +1,6 @@
 // 数据驱动配置：场景、交互文本、物品位置
 window.GAME_CONFIG = {
-    startScene: 'bedroom', // intro
+    startScene: 'intro', // intro
     introEndScene: 'bedroom',
     initialState: {
         inventory: [],

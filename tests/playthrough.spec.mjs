@@ -108,7 +108,7 @@ test('完整通关：卧室 → 礼物盒 → 照片循环', async ({ page }) =>
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
 
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
 
     await test.step('卧室开场对白结束', async () => {

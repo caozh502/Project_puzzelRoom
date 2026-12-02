@@ -13,14 +13,14 @@ test.afterAll(() => server && server.close());
 test('页面加载完成，加载遮罩消失，初始场景为卧室', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     await expect(page.locator('#scene-bedroom')).toHaveClass(/active/);
     expect(errors, '不应有未捕获的 JS 异常').toEqual([]);
 });
 
 test('所有配置的背景图都能成功解码', async ({ page }) => {
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     const failed = await page.evaluate(async () => {
         const urls = Object.values(window.GAME_CONFIG.scenes)
@@ -41,7 +41,7 @@ test('所有配置的背景图都能成功解码', async ({ page }) => {
 test('开灯后可以点击物品并看到对话', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
 
     // 等待开场对白打字完成，然后关闭对话框
@@ -64,7 +64,7 @@ test('开灯后可以点击物品并看到对话', async ({ page }) => {
 test('切换到书房等场景不会报错', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     for (const scene of ['hallway', 'study', 'livingroom', 'bedroom']) {
         await page.evaluate((s) => goToScene(s), scene);
@@ -74,7 +74,7 @@ test('切换到书房等场景不会报错', async ({ page }) => {
 });
 
 test('客厅物品使用精确轮廓热区，且形状内部可点、外部不触发', async ({ page }) => {
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     await page.evaluate(() => {
         document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
@@ -143,7 +143,7 @@ test('客厅物品使用精确轮廓热区，且形状内部可点、外部不�
 });
 
 test('所有门/通道悬停时都出现“能去哪”的文字提示', async ({ page }) => {
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     await page.evaluate(() => {
         document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
@@ -197,7 +197,7 @@ test('所有门/通道悬停时都出现“能去哪”的文字提示', async (
 });
 
 test('浴室水声用 Web Audio 无缝循环，开头 46ms 编码静音被掐掉', async ({ page }) => {
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
 
     await page.waitForFunction(() => gaplessLoops.showerSfx && gaplessLoops.showerSfx.ready, null, { timeout: 20_000 });
@@ -229,7 +229,7 @@ test('浴室水声用 Web Audio 无缝循环，开头 46ms 编码静音被掐掉
 });
 
 test('卧室自动播鸟叫，第一次点卧室的门才开始 BGM', async ({ page }) => {
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     await page.evaluate(() => {
         document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
@@ -277,7 +277,7 @@ test('卧室自动播鸟叫，第一次点卧室的门才开始 BGM', async ({ p
 });
 
 test('冰箱第一次点击先出字条，第二次点击才是打开冰箱看到饮料', async ({ page }) => {
-    await page.goto(baseURL + '/');
+    await page.goto(baseURL + '/?skipIntro=1');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     await page.evaluate(() => {
         document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
@@ -326,3 +326,22 @@ test('冰箱第一次点击先出字条，第二次点击才是打开冰箱看�
 });
 
 
+
+test('默认从梦醒开场进入，?skipIntro=1 直接进卧室', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.waitForTimeout(500);
+    const intro = await page.evaluate(() => ({
+        scene: (document.querySelector('.scene.active') || {}).id,
+        hasDot: !!document.getElementById('start-dot'),
+        wakeOpacity: (+getComputedStyle(document.getElementById('wake-overlay')).opacity).toFixed(2),
+    }));
+    expect(intro.scene, '默认应该先进梦醒开场').toBe('scene-intro');
+    expect(intro.hasDot, '开场要有中心光点等着点').toBe(true);
+    expect(intro.wakeOpacity, '开场是黑屏').toBe('1.00');
+
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => (document.querySelector('.scene.active') || {}).id)).toBe('scene-bedroom');
+});

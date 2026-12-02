@@ -33,8 +33,10 @@ const foundKeyItemIds = new Set();
 
 // --- 游戏参数 ---
 const DIALOGUE_SPEED = 40;
-const ENABLE_WAKE_EFFECT = true;
-const ENABLE_INTRO_SCENE = true;
+// ?skipIntro=1 跳过梦醒开场（自动化测试与调试用）
+const SKIP_INTRO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('skipIntro');
+const ENABLE_WAKE_EFFECT = !SKIP_INTRO;
+const ENABLE_INTRO_SCENE = !SKIP_INTRO;
 
 // --- 核心游戏状态 ---
 const gameState = {
