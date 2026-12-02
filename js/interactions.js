@@ -724,6 +724,27 @@ function initInteractions() {
                 showDialogue('房间太暗了，要先开灯才看得清呢…');
                 return;
             }
+            // 冰箱：第一次点整块冰箱先看门上的字条，读过之后才是打开冰箱
+            if (id === 'fridge-door' && !gameState.flags.fridgeNoteRead) {
+                const noteEl = document.getElementById('fridge-note');
+                if (noteEl) {
+                    noteEl.click();
+                    return;
+                }
+            }
+            if (id === 'fridge-note') {
+                if (gameState.flags.fridgeNoteRead) {
+                    // 字条已经读过，再点字条等同于点冰箱
+                    const doorEl = document.getElementById('fridge-door');
+                    if (doorEl) {
+                        doorEl.click();
+                        return;
+                    }
+                } else {
+                    gameState.flags.fridgeNoteRead = true;
+                }
+            }
+
             // 梳妆台特殊处理
             if (id === 'vanity-table') {
                 const handled = handleVanityClick(texts);

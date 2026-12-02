@@ -196,3 +196,53 @@ test('所有门/通道悬停时都出现“能去哪”的文字提示', async (
     }
 });
 
+test('冰箱第一次点击先出字条，第二次点击才是打开冰箱看到饮料', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.evaluate(() => {
+        document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
+        goToScene('livingroom');
+        gameState.flags.lightSwitchUsed = true;
+        closeDialogueBox();
+    });
+    await page.waitForTimeout(200);
+
+    const pt = await page.evaluate(() => {
+        const el = document.getElementById('fridge-door');
+        const r = el.getBoundingClientRect();
+        for (let gy = 0.15; gy <= 0.9; gy += 0.05) {
+            for (let gx = 0.15; gx <= 0.9; gx += 0.05) {
+                const x = r.left + r.width * gx;
+                const y = r.top + r.height * gy;
+                if (document.elementFromPoint(x, y) === el) return { x, y };
+            }
+        }
+        return null;
+    });
+    expect(pt, '冰箱热区内部应有点').not.toBeNull();
+
+    const dialog = page.locator('#dialogue-box');
+    const text = page.locator('#dialogue-text');
+    const resetUi = () => page.evaluate(() => {
+        closeDialogueBox();
+        if (typeof closeImageOverlay === 'function') closeImageOverlay();
+    });
+
+    await page.mouse.click(pt.x, pt.y);
+    await expect(dialog).toBeVisible({ timeout: 3000 });
+    await expect(text).toContainText('字条', { timeout: 3000 });
+    expect(
+        await page.locator('#image-overlay').evaluate((el) => el.classList.contains('hidden')),
+        '第一次点击不该打开冰箱贴图',
+    ).toBe(true);
+
+    await resetUi();
+    await page.waitForTimeout(150);
+
+    await page.mouse.click(pt.x, pt.y);
+    await expect(dialog).toBeVisible({ timeout: 3000 });
+    await expect(text).toContainText('一瓶', { timeout: 3000 });
+    await expect(page.locator('#image-overlay')).toBeVisible({ timeout: 3000 });
+});
+
+
