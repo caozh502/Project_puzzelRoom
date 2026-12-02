@@ -50,7 +50,8 @@ if (!MARK.test(html)) {
     process.exit(1);
 }
 
-writeFileSync(target, html.replace(MARK, `<div id="build-tag" class="ready" title="${title}">${label} · ${sha}</div>`), 'utf8');
+// 角上只放日期时间（够认版本了）；短哈希和分支放 title，鼠标停上去才看
+writeFileSync(target, html.replace(MARK, `<div id="build-tag" class="ready" title="${title}">${label}</div>`), 'utf8');
 console.log(`[version] ${label} · ${sha} → ${target.replace(ROOT, '.')}`);
 
 export default { label, sha, ref };

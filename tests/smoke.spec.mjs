@@ -495,7 +495,9 @@ test('右下角显示当前版本号，且不挡鼠标', async ({ page }) => {
 
     const tag = page.locator('#build-tag');
     // 文案要等 version.json 回来（dist 里由 build 生成）
-    await expect(tag).toHaveText(/^v\d{4}\.\d{2}\.\d{2}\.\d{4} · [0-9a-f]{7}$/, { timeout: 10_000 });
+    await expect(tag).toHaveText(/^v\d{4}\.\d{2}\.\d{2}\.\d{4}$/, { timeout: 10_000 });
+    // 角上只显示到分钟，具体是哪一笔提交在 title 里
+    await expect(tag).toHaveAttribute('title', /提交 [0-9a-f]{7}/);
 
     const info = await page.evaluate(() => {
         const el = document.getElementById('build-tag');
