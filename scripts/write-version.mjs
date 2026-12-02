@@ -25,11 +25,15 @@ const fullSha = process.env.GITHUB_SHA || git(['rev-parse', 'HEAD']) || 'unknown
 const sha = fullSha.slice(0, 7);
 const ref = process.env.GITHUB_REF_NAME || git(['rev-parse', '--abbrev-ref', 'HEAD']) || 'local';
 
-// 版本号用构建时间：一眼能看出线上是不是今天这一版
+// 版本号用构建时间：一眼能看出线上是不是今天这一版。
+// 时区固定成慕尼黑：CI 跑在 UTC 上，不指定的话线上会比用户的钟慢一小时
 const now = new Date();
-const pad = (n) => String(n).padStart(2, '0');
-const label = `v${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())}.${pad(now.getHours())}${pad(now.getMinutes())}`;
-const when = `${now.getFullYear()}/${now.getMonth() + 1}/${now.getDate()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+}).formatToParts(now).map((p) => [p.type, p.value]));
+const label = `v${parts.year}.${parts.month}.${parts.day}.${parts.hour}${parts.minute}`;
+const when = `${parts.year}/${Number(parts.month)}/${Number(parts.day)} ${parts.hour}:${parts.minute}`;
 const title = `提交 ${sha} · 分支 ${ref} · 构建 ${when}`;
 
 const i = process.argv.indexOf('--target');

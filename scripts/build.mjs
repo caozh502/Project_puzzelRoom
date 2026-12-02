@@ -13,7 +13,7 @@ const log = (msg) => console.log(`[build] ${msg}`);
 
 // 1. 语法检查
 const jsFiles = ['script.js', 'data/scenes.js', 'js/gameState.js', 'js/audioManager.js',
-    'js/dialogue.js', 'js/sceneManager.js', 'js/interactions.js', 'js/buildTag.js'];
+    'js/dialogue.js', 'js/sceneManager.js', 'js/interactions.js'];
 for (const f of jsFiles) {
     try {
         execFileSync(process.execPath, ['--check', join(ROOT, f)], { stdio: 'pipe' });
