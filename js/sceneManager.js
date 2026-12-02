@@ -626,10 +626,10 @@ function applyHitPolygons() {
         el.textContent = '';
         place(el, parts[0]);
 
-        // 门/通道没有画出来的形状，靠悬停文字告诉玩家点这里能去哪
+        // 门/通道没有画出来的形状，靠悬停文字告诉玩家点这里能去哪（只显示房间名）
         if (el.classList.contains('nav-btn') && !el.dataset.hintBound) {
             el.dataset.hintBound = '1';
-            el.addEventListener('mouseenter', (ev) => showHoverHint(el.dataset.originalText || '', ev));
+            el.addEventListener('mouseenter', (ev) => showHoverHint(el.dataset.hint || el.dataset.originalText || '', ev));
             el.addEventListener('mousemove', moveHoverHint);
             el.addEventListener('mouseleave', hideHoverHint);
             el.addEventListener('click', hideHoverHint);

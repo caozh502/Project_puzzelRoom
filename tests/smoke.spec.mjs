@@ -151,16 +151,16 @@ test('所有门/通道悬停时都出现“能去哪”的文字提示', async (
     });
 
     const doors = [
-        ['livingroom', 'doorToHallwayFromLivingroom'],
-        ['bedroom', 'doorToHallwayFromBedroom'],
-        ['hallway', 'doorToLivingroomFromHallway'],
-        ['hallway', 'doorToBedroomFromHallway'],
-        ['hallway', 'doorToStudyFromHallway'],
-        ['study', 'doorToHallwayFromStudy'],
+        ['livingroom', 'doorToHallwayFromLivingroom', '走廊'],
+        ['bedroom', 'doorToHallwayFromBedroom', '走廊'],
+        ['hallway', 'doorToLivingroomFromHallway', '客厅'],
+        ['hallway', 'doorToBedroomFromHallway', '卧室'],
+        ['hallway', 'doorToStudyFromHallway', '书房'],
+        ['study', 'doorToHallwayFromStudy', '走廊'],
     ];
     const hint = page.locator('#hover-hint');
 
-    for (const [scene, id] of doors) {
+    for (const [scene, id, room] of doors) {
         await page.evaluate((s) => goToScene(s), scene);
         await page.waitForTimeout(200);
         // 关掉可能挡住热区的对话框，否则底部居中的门会被盖住
@@ -187,8 +187,9 @@ test('所有门/通道悬停时都出现“能去哪”的文字提示', async (
         expect(pt, `${id} 的热区内部应有点`).not.toBeNull();
 
         await page.mouse.move(pt.x, pt.y);
-        await expect(hint, `${id} 悬停后应显示提示`).toBeVisible({ timeout: 2000 });
-        await expect(hint).not.toHaveText('');
+        await expect(hint, `${id} 悬停后应显示目标房间`).toBeVisible({ timeout: 2000 });
+        await expect(hint, `${id} 只显示房间名`).toHaveText(room);
+        expect(await hint.evaluate((el) => el.textContent)).not.toMatch(/去|回|⬅|⮕|→|←/);
 
         await page.mouse.move(3, 3);
         await expect(hint, `${id} 移开后提示应消失`).toBeHidden({ timeout: 2000 });

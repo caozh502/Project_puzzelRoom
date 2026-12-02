@@ -48,7 +48,7 @@
             <div id="blanket" class="interactive-obj">毛毯</div>
             <div id="cloud-plush" class="interactive-obj">云朵抱枕</div>
             <div id="bear-plush" class="interactive-obj">狗熊玩偶</div>
-            <button class="nav-btn" id="doorToHallwayFromLivingroom" onclick="goToScene('hallway')">去走廊 ⮕</button>
+            <button class="nav-btn" id="doorToHallwayFromLivingroom" data-hint="走廊" onclick="goToScene('hallway')">去走廊 ⮕</button>
         </div>
 
         <div id="scene-bedroom" class="scene">
@@ -59,15 +59,15 @@
             <div id="vanity-table" class="interactive-obj">梳妆台</div>
             <div id="bedroom-drawer" class="interactive-obj" aria-disabled="true">抽屉</div>
             <div id="light-switch" class="interactive-obj">开灯</div>
-            <button class="nav-btn" id="doorToHallwayFromBedroom" onclick="goToScene('hallway')">⬅ 去走廊</button>
+            <button class="nav-btn" id="doorToHallwayFromBedroom" data-hint="走廊" onclick="goToScene('hallway')">⬅ 去走廊</button>
         </div>
 
         <div id="scene-hallway" class="scene">
             <div class="label">走廊</div>
-            <button class="nav-btn" id="doorToLivingroomFromHallway" onclick="goToScene('livingroom')">⬅ 去客厅</button>
-            <button class="nav-btn" id="doorToBedroomFromHallway" onclick="goToScene('bedroom')">去卧室 ⮕</button>
+            <button class="nav-btn" id="doorToLivingroomFromHallway" data-hint="客厅" onclick="goToScene('livingroom')">⬅ 去客厅</button>
+            <button class="nav-btn" id="doorToBedroomFromHallway" data-hint="卧室" onclick="goToScene('bedroom')">去卧室 ⮕</button>
             <div class="nav-hint" id="hintToBedroomFromHallway">▼</div>
-            <button class="nav-btn" id="doorToStudyFromHallway" onclick="goToScene('study')">去书房 ⮕</button>
+            <button class="nav-btn" id="doorToStudyFromHallway" data-hint="书房" onclick="goToScene('study')">去书房 ⮕</button>
             <div id="bathroom-door" class="interactive-obj">浴室</div>
             <div id="swan-photo" class="interactive-obj">天鹅照片</div>
         </div>
@@ -87,7 +87,7 @@
             <div id="couple-photo" class="interactive-obj">双人合照</div>
             <div id="balcony-chair" class="interactive-obj">藤椅</div>
             <div id="bbq-grill" class="interactive-obj">烧烤炉</div>
-            <button class="nav-btn" id="doorToHallwayFromStudy" onclick="goToScene('hallway')">⬅ 去走廊</button>
+            <button class="nav-btn" id="doorToHallwayFromStudy" data-hint="走廊" onclick="goToScene('hallway')">⬅ 去走廊</button>
             <div class="nav-hint" id="hintToHallwayFromStudy">▼</div>
         </div>
 
