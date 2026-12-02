@@ -441,22 +441,13 @@ function transitionSceneBackground(sceneId, newBgUrl, duration = 1000) {
 }
 
 // --- 醒来效果 ---
-// 眨眼黑幕时长与"睁开"的时间点（和 .wake-blink 的 1.8s / keyframe 30% 对齐）
-var WAKE_BLINK_MS = 1800;
-var WAKE_BLINK_OPEN_MS = Math.round(WAKE_BLINK_MS * 0.3);
-var wakeUpSfxTimer = null;
-
 function startWakeEffect(container, overlay, onUnblurEnd) {
     if (!container || !overlay) return;
     const activeScene = container.querySelector('.scene.active');
-    // 睁眼音效必须和"画面泛白"同一刻：黑幕在动画 30% 处睁开（1.8s × 0.3 = 540ms），
-    // 就是这一刻房间亮起来。所以声音压到这个时间点点，而不是 wake 一开始就播；
-    // 另外从 0.55s 起播——这个 mp3 前 0.5s 只有很弱的爬坡（峰值包络前 0.5s 都不到 12%），
-    // 跳掉前奏，"听到声音"的那一下才正好落在泛白上（实测泛白在 wake 后 540ms）
-    wakeUpSfxTimer = setTimeout(() => {
-        wakeUpSfxTimer = null;
-        playSfxAt(wakeUpSfx, 0.55);
-    }, WAKE_BLINK_OPEN_MS);
+    // 黑幕一合上就起播（不再等 540ms 的那一下睁眼）：让声音从合幕铺到睁眼，
+    // 到画面泛白时正好走到它的主段。从 0.55s 起播是因为这个 mp3 前 0.5s
+    // 只有很弱的爬坡（峰值包络前 0.5s 都不到 12%），跳掉前奏才听得出来
+    playSfxAt(wakeUpSfx, 0.55);
     // 梦境的主题随着睁眼化开，把房间还给鸟叫
     if (typeof fadeOutIntroMusic === 'function') fadeOutIntroMusic(3.2);
     overlay.classList.remove('hidden');
