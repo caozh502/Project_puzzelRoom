@@ -167,7 +167,8 @@ function initDialogueHandlers() {
         if (gameState.flags.livingroomFinalApplied) return;
         completeTypingImmediately();
     }, true);
-    // 对话框显示时：任意点击继续对话，但阻止互动框点击（静音/隐藏除外）
+    // 对话框显示时：点空白继续对话；点到别的物品则先收起当前这句，让物品自己的处理函数跑，
+    // 否则房间引导台词会把物品点击全部吃掉（表现为"点第一下没反应"）
     document.addEventListener('click', (event) => {
         if (!diagBox || diagBox.classList.contains('hidden')) return;
         const target = event.target;
@@ -175,6 +176,21 @@ function initDialogueHandlers() {
         if (hideBtn && hideBtn.contains(target)) return;
         if (choiceOverlay && choiceOverlay.contains(target)) return;
         if (choiceOverlay && !choiceOverlay.classList.contains('hidden')) return;
+
+        const itemEl = target && target.closest ? target.closest('.interactive-obj, .nav-btn') : null;
+        if (itemEl && itemEl.id && itemEl.id !== gameState.currentSpeakerId) {
+            // 有等点击才能推进的特殊流程（相框揭照片、抽屉耳环、钢琴掀布、二选一）时不抢，
+            // 那些流程依赖"点一下推进"的语义，抢了会卡关
+            const hasPending = gameState.flags.photoFramePendingReveal
+                || gameState.flags.drawerPendingEarrings
+                || gameState.flags.electricPianoAwaitingChoice
+                || gameState.flags.photoFrameAwaitingChoice;
+            if (!hasPending) {
+                closeDialogueBox();
+                return;   // 不 stopPropagation，物品/门的 click 继续执行
+            }
+        }
+
         onDialogueBoxClick();
         event.preventDefault();
         event.stopPropagation();
@@ -195,6 +211,7 @@ function initUIControls() {
 
     if (lightSwitch) {
         lightSwitch.addEventListener('click', () => {
+            gameState.currentSpeakerId = 'light-switch';
             const container = document.getElementById('game-container');
             if (!container) return;
             const isDimmed = container.classList.contains('dimmed');
@@ -732,6 +749,7 @@ function initInteractions() {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('click', () => {
+            gameState.currentSpeakerId = id;
             if (!gameState.flags.lightSwitchUsed) {
                 showDialogue('房间太暗了，要先开灯才看得清呢…');
                 return;

@@ -694,3 +694,60 @@ test('书房和卧室新增的转椅、阳台植物、床、枕头都能点，�
 
     expect(errors, '不应有未捕获异常').toEqual([]);
 });
+
+// 房间引导台词开着的时候点物品，也要响应当前这次点击
+// （以前会被"任意点击推进对话"吃掉，表现为点第一下没反应）
+test('房间引导台词开着时，点物品也会立刻响应', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.waitForTimeout(600);
+
+    await page.evaluate(() => goToScene('bedroom'));
+    await page.waitForTimeout(700);
+    // 进卧室会弹引导台词，这里确保它是开着的
+    const openBefore = await page.evaluate(() => !document.getElementById('dialogue-box').classList.contains('hidden'));
+    expect(openBefore, '进卧室后应该有引导台词').toBe(true);
+
+    const clickPoint = async (id) => page.evaluate((x) => {
+        const el = document.getElementById(x);
+        const r = el.getBoundingClientRect();
+        for (let gy = 0.3; gy <= 0.7; gy += 0.1) {
+            for (let gx = 0.3; gx <= 0.7; gx += 0.1) {
+                const px = r.left + r.width * gx;
+                const py = r.top + r.height * gy;
+                if (document.elementFromPoint(px, py) === el) return { x: px, y: py };
+            }
+        }
+        return null;
+    }, id);
+
+    const sw = await clickPoint('light-switch');
+    expect(sw).not.toBeNull();
+    await page.mouse.click(sw.x, sw.y);
+    await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 6000 }).catch(() => {});
+    await page.waitForTimeout(200);
+
+    // 一下就把灯打开了，而且显示的是开灯那句，不是引导台词的下一句
+    const afterSwitch = await page.evaluate(() => ({
+        dimmed: document.getElementById('game-container').classList.contains('dimmed'),
+        text: document.getElementById('dialogue-text').innerText,
+    }));
+    expect(afterSwitch.dimmed, '第一下就该把灯打开').toBe(false);
+    expect(afterSwitch.text).toContain('打开了灯');
+
+    await page.evaluate(() => document.getElementById('dialogue-box').click());
+    await page.waitForTimeout(300);
+
+    // 再点床：正在显示的这句应该让位给床自己的台词
+    const bed = await clickPoint('bed');
+    expect(bed).not.toBeNull();
+    await page.mouse.click(bed.x, bed.y);
+    await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 6000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    const bedText = await page.evaluate(() => document.getElementById('dialogue-text').innerText);
+    expect(bedText).toContain('软塌塌的床');
+
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});

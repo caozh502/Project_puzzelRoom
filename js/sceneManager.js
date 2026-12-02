@@ -714,6 +714,7 @@ function handleLivingroomEntryExtras() {
 // --- 场景切换 ---
 function goToScene(sceneId) {
     hideHoverHint();
+    gameState.currentSpeakerId = null;
     if (sceneId !== 'intro' && typeof stopIntroBeatLoop === 'function') stopIntroBeatLoop();
     document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
     const target = document.getElementById(`scene-${sceneId}`);

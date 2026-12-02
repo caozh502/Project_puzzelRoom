@@ -33,12 +33,20 @@ function showDialogue(text) {
     }
     diagBox.classList.remove('show-next');
 
+    // 状态兜底：框已经隐藏但 isTyping 还挂着（引导淡出时是直接加的 hidden），
+    // 不清掉的话这次点击只会把文本塞进队列，画面上什么都不发生
+    if (gameState.isTyping && diagBox.classList.contains('hidden')) {
+        gameState.isTyping = false;
+        if (typingTimer) { clearTimeout(typingTimer); typingTimer = null; }
+    }
+
     // 若正在打字，则将新文本加入队列，等待当前对话结束或点击继续
     if (gameState.isTyping) {
         gameState.dialogueQueue.push(text);
         return;
     }
 
+    gameState.justCompleted = false;
     diagBox.classList.remove('hidden');
 
     // 梦话阶段：不打字，整句淡入；换句前由 fadeDreamLine 负责淡出
@@ -114,6 +122,7 @@ function closeDialogueBox() {
         nextTipTimer = null;
     }
     gameState.isTyping = false;
+    gameState.currentSpeakerId = null;
 }
 
 // 梦话换句：先把当前句淡出，再交给回调显示下一句
