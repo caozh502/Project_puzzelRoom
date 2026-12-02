@@ -196,6 +196,38 @@ test('所有门/通道悬停时都出现“能去哪”的文字提示', async (
     }
 });
 
+test('浴室水声用 Web Audio 无缝循环，开头 46ms 编码静音被掐掉', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+
+    await page.waitForFunction(() => gaplessLoops.showerSfx && gaplessLoops.showerSfx.ready, null, { timeout: 20_000 });
+    const info = await page.evaluate(() => {
+        const e = gaplessLoops.showerSfx;
+        const d = e.buffer.getChannelData(0);
+        return { dur: e.buffer.duration, samples: d.length, firstAmp: Math.abs(d[0]) };
+    });
+    // 原始 mp3 时长 30.12s，其中前 46ms 是 MP3 编码延迟造成的纯静音
+    expect(info.dur, '应比原文件短（静音被掐掉）').toBeLessThan(30.12 - 0.02);
+    expect(info.dur, '不应误删大量音频').toBeGreaterThan(29.5);
+
+    await page.evaluate(() => {
+        document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
+        goToScene('hallway');
+    });
+    await page.waitForFunction(() => gaplessLoops.showerSfx.source !== null, null, { timeout: 5000 });
+    const playing = await page.evaluate(() => ({
+        loop: gaplessLoops.showerSfx.source.loop,
+        gain: gaplessLoops.showerSfx.gain.gain.value,
+        elPaused: document.getElementById('shower-sfx').paused,
+    }));
+    expect(playing.loop, '应启用样本级循环').toBe(true);
+    expect(playing.gain).toBeGreaterThan(0);
+    expect(playing.elPaused, '不该同时用 <audio> 播放造成双份声音').toBe(true);
+
+    await page.evaluate(() => goToScene('bedroom'));
+    expect(await page.evaluate(() => gaplessLoops.showerSfx.source)).toBeNull();
+});
+
 test('冰箱第一次点击先出字条，第二次点击才是打开冰箱看到饮料', async ({ page }) => {
     await page.goto(baseURL + '/');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });

@@ -152,8 +152,142 @@ function initAudio() {
             Object.values(audioMap).forEach(el => {
                 if (el) el.muted = isMuted;
             });
+            Object.keys(gaplessLoops).forEach((key) => {
+                const entry = gaplessLoops[key];
+                if (entry && entry.gain) entry.gain.gain.value = isMuted ? 0 : entry.volume;
+                if (!isMuted && entry && entry.wanted) startGaplessLoop(key);
+            });
             muteBtn.textContent = isMuted ? '🔇' : '🔊';
         });
+    }
+
+    // 循环音轨提前解码，进走廊时就不用等
+    const showerVol = (AUDIO_CONFIGS.showerSfx && typeof AUDIO_CONFIGS.showerSfx.volume === 'number')
+        ? AUDIO_CONFIGS.showerSfx.volume : 0.5;
+    prepareGaplessLoop('showerSfx', AUDIO_SOURCES.showerSfx, showerVol);
+}
+
+// --- 无缝循环（Web Audio）---
+// MP3 解码后开头会带一段编码延迟的纯静音（这个文件是 46ms），用 <audio loop> 循环时
+// 接缝处会听到一小段空白。这里用 Web Audio 解码，掐掉首尾静音，再用样本级循环播放。
+var audioCtx = null;
+var gaplessLoops = {};
+
+function getAudioCtx() {
+    if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        try { audioCtx = new Ctx(); } catch (_) { return null; }
+    }
+    return audioCtx;
+}
+
+// 掐掉首尾低于阈值的静音，并在两端加 5ms 淡入淡出，避免接缝爆音
+function trimSilentEnds(buffer, threshold) {
+    const ctx = getAudioCtx();
+    if (!ctx) return buffer;
+    const chs = [];
+    for (let c = 0; c < buffer.numberOfChannels; c++) chs.push(buffer.getChannelData(c));
+    const len = buffer.length;
+    let start = 0;
+    let end = len - 1;
+    const loud = (i) => chs.some((d) => Math.abs(d[i]) > threshold);
+    while (start < len && !loud(start)) start++;
+    while (end > start && !loud(end)) end--;
+    if (start >= end) return buffer;
+    const newLen = end - start + 1;
+    if (newLen === len) return buffer;
+
+    const out = ctx.createBuffer(buffer.numberOfChannels, newLen, buffer.sampleRate);
+    const fade = Math.min(Math.floor(buffer.sampleRate * 0.005), Math.floor(newLen / 4));
+    for (let c = 0; c < chs.length; c++) {
+        const src = chs[c].subarray(start, end + 1);
+        const dst = out.getChannelData(c);
+        dst.set(src);
+        for (let i = 0; i < fade; i++) {
+            const g = i / fade;
+            dst[i] *= g;
+            dst[newLen - 1 - i] *= g;
+        }
+    }
+    return out;
+}
+
+function prepareGaplessLoop(key, url, volume) {
+    if (gaplessLoops[key]) return gaplessLoops[key];
+    const ctx = getAudioCtx();
+    if (!ctx || !url) return null;
+    const entry = { ready: false, buffer: null, volume, source: null, gain: null };
+    gaplessLoops[key] = entry;
+    fetch(url)
+        .then((r) => r.arrayBuffer())
+        .then((buf) => ctx.decodeAudioData(buf))
+        .then((decoded) => {
+            entry.buffer = trimSilentEnds(decoded, 0.004);
+            entry.ready = true;
+            // 解码完成时如果这一段正在播，就无缝接上
+            if (entry.wanted) startGaplessLoop(key);
+        })
+        .catch((err) => {
+            console.warn('[audio] 循环音轨准备失败，退回普通播放:', err);
+            delete gaplessLoops[key];
+        });
+    return entry;
+}
+
+function startGaplessLoop(key) {
+    const entry = gaplessLoops[key];
+    if (!entry) return false;
+    entry.wanted = true;
+    if (!entry.ready) return false;
+    const ctx = getAudioCtx();
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') ctx.resume();
+    if (entry.source) return true;
+    const gain = ctx.createGain();
+    gain.gain.value = isMuted ? 0 : entry.volume;
+    const src = ctx.createBufferSource();
+    src.buffer = entry.buffer;
+    src.loop = true;
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    entry.source = src;
+    entry.gain = gain;
+    return true;
+}
+
+function stopGaplessLoop(key) {
+    const entry = gaplessLoops[key];
+    if (!entry) return;
+    entry.wanted = false;
+    if (!entry.source) return;
+    try { entry.source.stop(); } catch (_) {}
+    try { entry.source.disconnect(); } catch (_) {}
+    if (entry.gain) {
+        try { entry.gain.disconnect(); } catch (_) {}
+    }
+    entry.source = null;
+    entry.gain = null;
+}
+
+// 浴室水声：优先无缝循环，失败则退回 <audio> 元素
+function startShowerAudio() {
+    const entry = gaplessLoops['showerSfx'];
+    if (entry) {
+        entry.wanted = true;
+        startGaplessLoop('showerSfx');   // 静音时以 0 音量继续跑，取消静音即时恢复
+        return;
+    }
+    if (isMuted) return;
+    if (showerSfx) playSfx(showerSfx);
+}
+
+function stopShowerAudio() {
+    stopGaplessLoop('showerSfx');
+    if (showerSfx) {
+        showerSfx.pause();
+        showerSfx.currentTime = 0;
     }
 }
 

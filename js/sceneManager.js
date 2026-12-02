@@ -707,15 +707,10 @@ function goToScene(sceneId) {
     if (target) target.classList.add('active');
 
     if (sceneId === 'hallway') {
-        if (showerSfx) {
-            playSfx(showerSfx)
-        }
+        startShowerAudio();
         ensureDetectiveBgm();
     } else {
-        if (showerSfx) {
-            showerSfx.pause();
-            showerSfx.currentTime = 0;
-        }
+        stopShowerAudio();
     }
 
     if (sceneId === 'bedroom') {
