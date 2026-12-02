@@ -623,3 +623,74 @@ test('客厅新增的餐桌/门/相框/水瓶/书/两个杯子都能点出各自
 
     expect(errors, '不应有未捕获异常').toEqual([]);
 });
+
+// 书房转椅 / 阳台植物 / 卧室床与枕头，以及书柜新增的第二句
+test('书房和卧室新增的转椅、阳台植物、床、枕头都能点，书柜两句会循环', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.waitForTimeout(700);
+
+    const clearDialogue = async () => {
+        for (let i = 0; i < 15; i++) {
+            if (await page.evaluate(() => document.getElementById('dialogue-box').classList.contains('hidden'))) return;
+            await page.evaluate(() => document.getElementById('dialogue-box').click());
+            await page.waitForTimeout(150);
+        }
+    };
+    const readText = async () => {
+        await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 8000 }).catch(() => {});
+        await page.waitForTimeout(100);
+        return (await page.evaluate(() => document.getElementById('dialogue-text').innerText)).trim();
+    };
+
+    await page.evaluate(() => { gameState.flags.lightSwitchUsed = true; goToScene('bedroom'); });
+    await page.waitForTimeout(900);
+    await clearDialogue();
+
+    for (const [id, expectText] of [['bed', '软塌塌的床'], ['pillow', '这回可算是买到了好睡的枕头']]) {
+        const selfHit = await page.evaluate((x) => {
+            const el = document.getElementById(x);
+            const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+        }, id);
+        expect(selfHit, `${id} 热区中心应命中自己`).toBe(true);
+        await page.evaluate((x) => document.getElementById(x).click(), id);
+        expect(await readText()).toContain(expectText);
+        await page.evaluate(() => document.getElementById('dialogue-box').click());
+        await page.waitForTimeout(200);
+    }
+
+    await page.evaluate(() => goToScene('study'));
+    await page.waitForTimeout(900);
+    await clearDialogue();
+
+    for (const [id, expectText] of [['desk-chair', '人体工学椅'], ['balcony-plant', '空心菜']]) {
+        const selfHit = await page.evaluate((x) => {
+            const el = document.getElementById(x);
+            const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+        }, id);
+        expect(selfHit, `${id} 热区中心应命中自己`).toBe(true);
+        await page.evaluate((x) => document.getElementById(x).click(), id);
+        expect(await readText()).toContain(expectText);
+        await page.evaluate(() => document.getElementById('dialogue-box').click());
+        await page.waitForTimeout(200);
+    }
+
+    // 书柜：第 1 句 → 第 2 句 → 回到第 1 句
+    await page.evaluate(() => document.getElementById('bookcase').click());
+    expect(await readText(), '书柜第 1 句').toContain('乐谱和书');
+    await page.evaluate(() => document.getElementById('dialogue-box').click());
+    await page.waitForTimeout(220);
+    await page.evaluate(() => document.getElementById('bookcase').click());
+    expect(await readText(), '书柜第 2 句').toContain('桌游');
+    await page.evaluate(() => document.getElementById('dialogue-box').click());
+    await page.waitForTimeout(220);
+    await page.evaluate(() => document.getElementById('bookcase').click());
+    expect(await readText(), '第 3 次应循环回第 1 句').toContain('乐谱和书');
+    await page.evaluate(() => document.getElementById('dialogue-box').click());
+
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
