@@ -791,16 +791,37 @@ function setupIntroRippleStates() {
     introGiftShown = false;
 }
 
-// 涟漪阶段时长：想更长/更短就改这里（毫秒）
+// 涟漪阶段的**上限**（毫秒）。真正什么时候收尾看开场音频什么时候放完，
+// 见 introRippleUntilMs()：音频一结束就跟着收，不留"哑铃时间"。
 var INTRO_RIPPLE_MS = 13000;
-// 音乐没响或没解码成功时的兜底：到这个时间也强制过渡，并且用固定节拍出圈
+// 兜底的硬截止：拿不到音频时长（没加载出来/解码失败）时才用它
 var INTRO_RIPPLE_MAX_MS = 15000;
+// 比音频提前一点收尾，让最后一圈涟漪跟着尾音一起淡出去
+var INTRO_AUDIO_TAIL_MS = 350;
 
 var introBeatRaf = null;
 var introBeatStart = 0;
 var introEma = 0;
 var introLastRingAt = 0;
 var introBeatCount = 0;
+
+// 开场这八秒到底在响什么：点光点时放的是 clickDot_SFX（梦醒主题，8.2s），
+// 不是侦探 BGM —— 那个留给第一次进走廊。音频长度从把光标那里拿，不用逐帧追播放进度
+// （追进度会在音频播完、播放器回零时导致时长突然跳回兜底值）。
+function getIntroAudioLenMs() {
+    if (typeof clickDotSfx === 'undefined' || !clickDotSfx) return 0;
+    const d = clickDotSfx.duration;
+    if (!isFinite(d) || d <= 0.5) return 0;
+    return d * 1000;
+}
+
+// 涟漪阶段持续多久：音频还没完就按音频走（减去尾音余量），
+// 音频比 13s 还长（或压根没有）才回落到 INTRO_RIPPLE_MS。
+function introRippleUntilMs() {
+    const len = getIntroAudioLenMs();
+    if (!len) return INTRO_RIPPLE_MS;
+    return Math.min(INTRO_RIPPLE_MS, len - INTRO_AUDIO_TAIL_MS);
+}
 
 function stopIntroBeatLoop() {
     if (introBeatRaf) {
@@ -853,8 +874,12 @@ function tickIntroMusic() {
     const ratio = level / Math.max(introEma, 0.004);
     let isBeat = ratio > 1.18 && level > 0.012 && now - introLastRingAt > 320;
 
+    // 音频一放完就不再出圈了：涟漪必须跟音乐一起停（t 是从点击算起的毫秒）
+    const rippleUntil = introRippleUntilMs();
+    const audioStillOn = t < rippleUntil + INTRO_AUDIO_TAIL_MS;
+
     // 音乐不可用时的兜底节拍，别让这段变成死黑
-    if (!musicOn && t > 1200 && now - introLastRingAt > 900) {
+    if (!musicOn && audioStillOn && t > 1200 && now - introLastRingAt > 900) {
         isBeat = true;
     }
 
@@ -867,9 +892,10 @@ function tickIntroMusic() {
         spawnBeatRipple(s);
     }
 
-    // 到点了，并且踩在拍子上再收，别在乐句中间断开
-    const due = t >= INTRO_RIPPLE_MS;
-    const hardStop = t >= INTRO_RIPPLE_MAX_MS;
+    // 到点了，并且踩在拍子上再收，别在乐句中间断开；
+    // 音频已经放完（或超时）就先收，最多再多等 900ms 等一个拍点
+    const due = t >= rippleUntil;
+    const hardStop = t >= Math.min(rippleUntil + 900, INTRO_RIPPLE_MAX_MS);
     if (hardStop || (due && isBeat)) {
         transitionIntroToGift();
         return;

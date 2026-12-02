@@ -355,11 +355,49 @@ test('默认从梦醒开场进入，?skipIntro=1 直接进卧室', async ({ page
     expect(await page.evaluate(() => (document.querySelector('.scene.active') || {}).id)).toBe('scene-bedroom');
 });
 
-test('点光点后涟漪按心跳节拍起来，到点切到礼物；侦探 BGM 留在走廊才播', async ({ page }) => {
+test('涟漪阶段跟着开场音频收尾，音乐放完后不再出圈', async ({ page }) => {
     await page.goto(baseURL + '/');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
 
-    // 缩短涟漪阶段，别让测试真的等 13 秒
+    // 不动 INTRO_RIPPLE_MS：要的就是"按真实音频长度收尾"这条行为
+    const len = await page.evaluate(() => new Promise((res) => {
+        const a = clickDotSfx;
+        if (a && isFinite(a.duration) && a.duration > 0) return res(a.duration);
+        a.addEventListener('loadedmetadata', () => res(a.duration), { once: true });
+    }));
+    expect(len, '开场音频 clickDot_SFX 要有时长').toBeGreaterThan(1);
+
+    await page.evaluate(() => {
+        window.__rings = [];
+        const orig = window.spawnBeatRipple;
+        window.spawnBeatRipple = function (s) { window.__rings.push(performance.now()); return orig.call(this, s); };
+    });
+    const box = await page.locator('#start-dot').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const t0 = await page.evaluate(() => performance.now());
+
+    // 等礼物出来
+    await expect(page.locator('#image-overlay')).toBeVisible({ timeout: Math.ceil(len * 1000) + 6000 });
+    const r = await page.evaluate((t0) => ({
+        rings: window.__rings.map((x) => (x - t0) / 1000),
+        audioEndAt: clickDotSfx.duration,
+        rippleUntilMs: introRippleUntilMs(),
+    }), t0);
+
+    expect(r.rings.length, '至少要有几圈涟漪').toBeGreaterThan(2);
+    const last = r.rings[r.rings.length - 1];
+    // 最后一圈必须在音乐结束前，且不能留出超过 1.5s 的静默涟漪空档
+    expect(last, `最后一圈 ${last.toFixed(2)}s 要早于音频结束 ${r.audioEndAt.toFixed(2)}s`)
+        .toBeLessThan(r.audioEndAt);
+    expect(r.audioEndAt - last, '音乐结束后不该还有涟漪在冒').toBeLessThan(1.5);
+    // 涟漪阶段本身要跟着音频缩短，而不是死等 13s
+    expect(r.rippleUntilMs).toBeLessThan(r.audioEndAt * 1000 + 1);
+});
+
+test('开场不放侦探 BGM，进走廊才起播', async ({ page }) => {
+    await page.goto(baseURL + '/');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    // 缩短涟漪阶段，别让测试真的等
     await page.evaluate(() => { INTRO_RIPPLE_MS = 2000; INTRO_RIPPLE_MAX_MS = 4000; });
 
     const box = await page.locator('#start-dot').boundingBox();
