@@ -8,7 +8,8 @@
     "test:config": "node --test tests/config.test.mjs",
     "test:smoke": "node scripts/build.mjs && playwright test",
     "test": "node --test tests/config.test.mjs && pnpm run test:smoke",
-    "test:playthrough": "node scripts/build.mjs && playwright test tests/playthrough.spec.mjs"
+    "test:playthrough": "node scripts/build.mjs && playwright test tests/playthrough.spec.mjs",
+    "check:hitareas": "node scripts/check-hitareas.mjs"
   },
   "keywords": [],
   "author": "",
