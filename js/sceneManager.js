@@ -38,6 +38,13 @@ function updateGiftBoxState() {
     } else {
         giftBox.setAttribute('aria-disabled', 'true');
     }
+
+    // 终局那张图的茶几上已经没有杂物了（只剩礼物盒），桌上这些小东西的热区要一起关掉，
+    // 否则会在空气里抢点击
+    ['water-bottle', 'table-books', 'cup-yellow', 'cup-blue', 'snack-box'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.pointerEvents = isFinal ? 'none' : 'auto';
+    });
 }
 
 // --- 最终照片循环 ---

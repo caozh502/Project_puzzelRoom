@@ -567,3 +567,59 @@ test('多句对话的物品会循环回第一句，不停在最后一句', async
     // 第 N+1 次要回到第一句（以前这里会一直是最后一句）
     expect(seen[texts.length], '说完最后一句后应循环回第一句').toContain(texts[0].trim().slice(0, 12));
 });
+
+// 客厅新增的 7 个交互：热区要能点、台词要和配置一致
+test('客厅新增的餐桌/门/相框/水瓶/书/两个杯子都能点出各自台词', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+
+    // 跳过卧室的引导对白，直接进客厅
+    await page.waitForTimeout(800);
+    await page.evaluate(() => {
+        gameState.flags.lightSwitchUsed = true;
+        goToScene('livingroom');
+    });
+    await page.waitForTimeout(1000);
+    for (let i = 0; i < 15; i++) {
+        if (await page.evaluate(() => document.getElementById('dialogue-box').classList.contains('hidden'))) break;
+        await page.evaluate(() => document.getElementById('dialogue-box').click());
+        await page.waitForTimeout(180);
+    }
+
+    const ids = ['dining-table', 'front-door', 'photo-frame-2', 'water-bottle', 'table-books', 'cup-yellow', 'cup-blue'];
+    const expected = await page.evaluate((list) => {
+        const out = {};
+        for (const id of list) {
+            const cfg = window.GAME_CONFIG.interactions.find((i) => i.id === id);
+            out[id] = cfg ? cfg.texts[0] : null;
+        }
+        return out;
+    }, ids);
+
+    for (const id of ids) {
+        expect(expected[id], `${id} 应该有台词配置`).toBeTruthy();
+
+        // 热区中心必须命中它自己（不能被别的热区压住）
+        const selfHit = await page.evaluate((x) => {
+            const el = document.getElementById(x);
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return hit === el;
+        }, id);
+        expect(selfHit, `${id} 的热区中心应命中自己`).toBe(true);
+
+        await page.evaluate((x) => document.getElementById(x).click(), id);
+        await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 8000 }).catch(() => {});
+        await page.waitForTimeout(120);
+        const text = (await page.evaluate(() => document.getElementById('dialogue-text').innerText)).trim();
+        expect(text, `${id} 显示的应是配置里的第一句`).toContain(expected[id].trim().slice(0, 12));
+
+        await page.evaluate(() => document.getElementById('dialogue-box').click());
+        await page.waitForTimeout(180);
+    }
+
+    expect(errors, '不应有未捕获异常').toEqual([]);
+});
