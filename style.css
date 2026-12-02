@@ -588,7 +588,8 @@ body.final-loop-active #game-container .scene.active {
 
 #game-container.waking.dimmed .scene.active {
     filter: blur(12px) brightness(0.3) saturate(0.5);
-    animation: wakeUnblur 1.8s ease-in-out 1.8s forwards;
+    /* 一睁眼就开始变清晰（原来要再等 1.8 秒才解除模糊，等于睁眼也看不见） */
+    animation: wakeUnblur 2.4s ease-out forwards;
 }
 
 #wake-overlay.wake-blink {
@@ -612,15 +613,18 @@ body.fade-out {
 
 /* Animations */
 @keyframes wakeUnblur {
-    0% { filter: blur(12px) brightness(0.3) saturate(0.5); }
+    0%   { filter: blur(12px) brightness(0.3) saturate(0.5); }
+    22%  { filter: blur(9px) brightness(0.3) saturate(0.5); }  /* 第一次睁眼：还是朦胧的 */
+    58%  { filter: blur(4px) brightness(0.3) saturate(0.5); }
     100% { filter: blur(0) brightness(0.3) saturate(0.5); }
 }
 
 @keyframes wakeBlinkFade {
-    0% { opacity: 1; }
-    30% { opacity: 0; }  /* 眼睛快速睁开 */
-    50% { opacity: 1; }  /* 再次眨眼合上 */
-    100% { opacity: 0; } /* 淡出到透明 */
+    0%   { opacity: 1; }
+    30%  { opacity: 0; }  /* 眼睛快速睁开 */
+    44%  { opacity: 1; }  /* 再次眨眼合上 */
+    58%  { opacity: 0; }  /* 彻底睁开，之后保持透明，不再拖一个 0.9 秒的灰雾 */
+    100% { opacity: 0; }
 }
 
 @keyframes pulse {

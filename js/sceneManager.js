@@ -437,6 +437,8 @@ function transitionSceneBackground(sceneId, newBgUrl, duration = 1000) {
 function startWakeEffect(container, overlay, onUnblurEnd) {
     if (!container || !overlay) return;
     const activeScene = container.querySelector('.scene.active');
+    // 睁眼音效与眨眼同时开始，声音的第一次起伏（0.4-0.65s）正好落在第一下睁眼上
+    playSfx(wakeUpSfx);
     overlay.classList.remove('hidden');
     overlay.classList.add('wake-blink');
     container.classList.add('dimmed');
@@ -654,7 +656,7 @@ function applyHitPolygons() {
 function startIntroExitEffects() {
     if (gameState.flags.introExitStarted) return;
     gameState.flags.introExitStarted = true;
-    playSfx(wakeUpSfx);
+    // 梦醒音效不在这里播：放到真正睁眼那一刻（startWakeEffect），否则声音会比画面早好几秒
     document.body.classList.add('fade-out');
 }
 
@@ -674,7 +676,7 @@ function handleIntroComplete() {
     startIntroExitEffects();
     setTimeout(() => {
         document.body.classList.remove('fade-out');
-        // 玩家在这 4 秒内若已自行切换场景，不能把他拉回卧室
+        // 玩家在这段时间内若已自行切换场景，不能把他拉回卧室
         const activeScene = document.querySelector('.scene.active');
         if (!activeScene || activeScene.id === `scene-${START_SCENE}`) {
             goToScene(INTRO_END_SCENE);
@@ -686,7 +688,7 @@ function handleIntroComplete() {
             startWakeEffect(container, overlay);
         }
         fadeInCoreUIControls();
-    }, 4000);
+    }, 2200); // 与 2s 的淡出衔接，黑场不再空等 4 秒
 
     introPhase = false;
 }
@@ -798,8 +800,8 @@ function handleStartDotClick() {
 
     playSfx(clickDotSfx);
 
-    introRippleLoader.style.setProperty('--ripple-duration', '1.5s');
-    introRippleLoader.style.setProperty('--ripple-delay-step', '0.8s');
+    introRippleLoader.style.setProperty('--ripple-duration', '1.2s');
+    introRippleLoader.style.setProperty('--ripple-delay-step', '0.45s');
     introRippleLoader.classList.remove('count-1', 'count-2', 'count-3', 'count-4');
 
     const lastRing = introRippleLoader.querySelector('div:nth-child(5)');
@@ -810,7 +812,8 @@ function handleStartDotClick() {
         introRippleCycles = 0;
         const onIter = () => {
             introRippleCycles += 1;
-            if (introRippleCycles >= 5 && !introGiftShown) {
+            // 2 圈就出梦话，原来 5 圈要干等 7.4 秒
+            if (introRippleCycles >= 2 && !introGiftShown) {
                 introGiftShown = true;
                 lastRing.removeEventListener('animationiteration', onIter);
                 lastRing._introOnIter = null;
