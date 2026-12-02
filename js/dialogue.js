@@ -40,12 +40,20 @@ function showDialogue(text) {
     }
 
     diagBox.classList.remove('hidden');
-    // 梦话阶段每换一句都重放一次淡入，否则只有第一句有动画
+
+    // 梦话阶段：不打字，整句淡入；换句前由 fadeDreamLine 负责淡出
     if (document.body.classList.contains('dream-lines')) {
-        diagBox.style.animation = 'none';
-        void diagBox.offsetWidth;
-        diagBox.style.animation = '';
+        diagBox.classList.remove('dream-fade-out');
+        diagText.innerText = text;
+        gameState.currentText = text;
+        gameState.isTyping = false;
+        if (typingTimer) { clearTimeout(typingTimer); typingTimer = null; }
+        diagBox.classList.remove('dream-fade-in');
+        void diagBox.offsetWidth;   // 强制重排，让淡入每次都能重放
+        diagBox.classList.add('dream-fade-in');
+        return;
     }
+
     gameState.isTyping = true;
     gameState.currentText = text;
     diagText.innerText = "";
@@ -93,6 +101,8 @@ function closeDialogueBox() {
     if (!diagBox) return;
     diagBox.classList.add('hidden');
     diagBox.classList.remove('show-next');
+    diagBox.classList.remove('dream-fade-in', 'dream-fade-out');
+    gameState.flags.dreamLineFading = false;
     gameState.dialogueQueue = [];
     gameState.justCompleted = false;
     if (typingTimer) {
@@ -104,6 +114,18 @@ function closeDialogueBox() {
         nextTipTimer = null;
     }
     gameState.isTyping = false;
+}
+
+// 梦话换句：先把当前句淡出，再交给回调显示下一句
+function fadeDreamLine(callback) {
+    const next = typeof callback === 'function' ? callback : () => {};
+    if (!diagBox) { next(); return; }
+    diagBox.classList.remove('dream-fade-in');
+    diagBox.classList.add('dream-fade-out');
+    setTimeout(() => {
+        diagBox.classList.remove('dream-fade-out');
+        next();
+    }, 420);
 }
 
 // --- 选择弹窗 ---

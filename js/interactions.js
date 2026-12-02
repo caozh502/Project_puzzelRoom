@@ -97,6 +97,18 @@ function onDialogueBoxClick() {
     }
     // 电钢琴：完成首句后弹出是否掀布选择
     if (completeElectricPianoClothFlow()) return;
+    // 梦话阶段：点击先淡出当前句，再淡入下一句
+    if (document.body.classList.contains('dream-lines') && gameState.dialogueQueue.length > 0) {
+        if (gameState.flags.dreamLineFading) return;
+        gameState.flags.dreamLineFading = true;
+        const next = gameState.dialogueQueue.shift();
+        fadeDreamLine(() => {
+            advanceGiftBlurState();
+            showDialogue(next);
+            gameState.flags.dreamLineFading = false;
+        });
+        return;
+    }
     // 若存在后续队列，则显示下一条对话
     if (gameState.dialogueQueue.length > 0) {
         const next = gameState.dialogueQueue.shift();

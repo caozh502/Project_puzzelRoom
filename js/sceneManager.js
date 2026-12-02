@@ -899,6 +899,9 @@ function fadeOutIntroGift() {
         overlay.addEventListener('animationend', onOverlayEnd, { once: true });
     }
     if (dialogue) {
+        // 梦话的淡入类优先级更高，会盖住 fade-out 动画，这里要先摘掉
+        dialogue.classList.remove('dream-fade-in');
+        dialogue.classList.remove('dream-fade-out');
         dialogue.classList.add('fade-out');
     }
 

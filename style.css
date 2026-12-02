@@ -481,6 +481,7 @@ body {
 }
 
 #image-overlay.dream-gift img.gift-image {
+    max-height: 56%;   /* 给下方的梦话留出位置，别压到礼物 */
     animation: giftAppear 1.6s cubic-bezier(0.22, 0.9, 0.28, 1) both;
 }
 
@@ -489,10 +490,10 @@ body {
     to   { opacity: 1; transform: translateY(-50px) scale(1); }
 }
 
-/* --- 梦话：居中大字淡入，替掉底部像素对话框 --- */
+/* --- 梦话：居中大字，落在礼物下方，只做淡入淡出 --- */
 body.dream-lines #dialogue-box {
-    bottom: auto;
-    top: 66%;
+    top: auto;
+    bottom: 8%;
     width: min(80%, 900px);
     height: auto;
     padding: 0 12px;
@@ -501,12 +502,20 @@ body.dream-lines #dialogue-box {
     box-shadow: none;
     color: #eef1ff;
     font-size: 27px;
-    line-height: 1.75;
+    line-height: 1.7;
     letter-spacing: 1.5px;
     text-align: center;
     justify-content: center;
     text-shadow: 0 0 22px rgba(150, 160, 255, 0.35), 0 2px 12px rgba(0, 0, 0, 0.95);
-    animation: dreamLineIn 1s ease-out both;
+    opacity: 1;   /* 显隐由 .hidden 控制；保持 1 才能让 fade-out 动画正常接管 */
+}
+
+body.dream-lines #dialogue-box.dream-fade-in {
+    animation: dreamLineIn 0.9s ease-out both;
+}
+
+body.dream-lines #dialogue-box.dream-fade-out {
+    animation: dreamLineOut 0.4s ease-in both;
 }
 
 body.dream-lines #dialogue-box.show-next #dialogue-text::after {
@@ -514,8 +523,13 @@ body.dream-lines #dialogue-box.show-next #dialogue-text::after {
 }
 
 @keyframes dreamLineIn {
-    from { opacity: 0; filter: blur(3px); }
+    from { opacity: 0; filter: blur(4px); }
     to   { opacity: 1; filter: blur(0); }
+}
+
+@keyframes dreamLineOut {
+    from { opacity: 1; filter: blur(0); }
+    to   { opacity: 0; filter: blur(4px); }
 }
 
 #choice-overlay {
