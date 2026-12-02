@@ -37,6 +37,9 @@ const DIALOGUE_SPEED = 40;
 const SKIP_INTRO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('skipIntro');
 const ENABLE_WAKE_EFFECT = !SKIP_INTRO;
 const ENABLE_INTRO_SCENE = !SKIP_INTRO;
+// 开场是否播放 loveDetective_BGM。
+// 关掉：侦探 BGM 留给“第一次进走廊”起播，梦醒阶段只留心跳节拍（避免同一首曲子听两遍）
+const ENABLE_INTRO_MUSIC = false;
 
 // --- 核心游戏状态 ---
 const gameState = {

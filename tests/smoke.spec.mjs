@@ -346,10 +346,9 @@ test('默认从梦醒开场进入，?skipIntro=1 直接进卧室', async ({ page
     expect(await page.evaluate(() => (document.querySelector('.scene.active') || {}).id)).toBe('scene-bedroom');
 });
 
-test('点光点后涟漪跟着音乐起步，到点切到礼物', async ({ page }) => {
+test('点光点后涟漪按心跳节拍起来，到点切到礼物；侦探 BGM 留在走廊才播', async ({ page }) => {
     await page.goto(baseURL + '/');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
-    await page.waitForFunction(() => introMusic && introMusic.ready, null, { timeout: 30_000 });
 
     // 缩短涟漪阶段，别让测试真的等 13 秒
     await page.evaluate(() => { INTRO_RIPPLE_MS = 2000; INTRO_RIPPLE_MAX_MS = 4000; });
@@ -357,20 +356,26 @@ test('点光点后涟漪跟着音乐起步，到点切到礼物', async ({ page 
     const box = await page.locator('#start-dot').boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 
-    await page.waitForFunction(() => isIntroMusicPlaying(), null, { timeout: 5000 });
-    const music = await page.evaluate(() => ({
-        ready: !!introMusic.buffer,
-        volume: introMusic.volume,
-        level: getIntroMusicLevel(),
+    // 开场不放侦探 BGM：同一首曲子留给第一次进走廊
+    const bgmAfterDot = await page.evaluate(() => ({
+        paused: detectiveBGM.paused,
+        introPlaying: isIntroMusicPlaying(),
     }));
-    expect(music.ready).toBe(true);
-    expect(music.volume, '开场音乐要听得见').toBeGreaterThan(0.1);
+    expect(bgmAfterDot.introPlaying, '开场不该起音乐').toBe(false);
+    expect(bgmAfterDot.paused, '点光点时侦探 BGM 不能开始').toBe(true);
 
     await page.waitForFunction(() => document.querySelectorAll('.beat-ripple').length > 0, null, { timeout: 8000 });
     const rings = await page.evaluate(() => document.querySelectorAll('.beat-ripple').length);
     expect(rings).toBeGreaterThan(0);
 
     await expect(page.locator('#image-overlay')).toBeVisible({ timeout: 12_000 });
+
+    // 进走廊才起 BGM
+    await page.evaluate(() => goToScene('hallway'));
+    await page.waitForTimeout(500);
+    const bgmHall = await page.evaluate(() => ({ paused: detectiveBGM.paused, t: detectiveBGM.currentTime }));
+    expect(bgmHall.paused, '进走廊后 BGM 要开播').toBe(false);
+    expect(bgmHall.t).toBeGreaterThan(0);
 });
 
 test('点右上角的眼睛之后，鼠标划过物品不再高亮', async ({ page }) => {

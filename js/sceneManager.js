@@ -835,7 +835,10 @@ function tickIntroMusic() {
 
     // 中心光点随音量放大、发光
     if (startDot) {
-        const k = Math.min(1, level * 12);
+        // 有音乐时用响度；静音开场时用 900ms 的心跳曲线，别让这一段变成死黑
+        const k = musicOn
+            ? Math.min(1, level * 12)
+            : Math.pow(1 - Math.min(1, (now - introLastRingAt) / 900), 2) * 0.85;
         const scale = 1 + k * 1.3;
         const glow = 12 + k * 30;
         startDot.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
@@ -906,7 +909,7 @@ function handleStartDotClick() {
     introRippleLoader.classList.remove('count-1', 'count-2', 'count-3', 'count-4');
 
     // 必须在这个点击手势里起播，否则会被自动播放策略拦掉
-    if (typeof startIntroMusic === 'function') startIntroMusic();
+    if (ENABLE_INTRO_MUSIC && typeof startIntroMusic === 'function') startIntroMusic();
 
     if (startDot) startDot.style.animation = 'none';
 

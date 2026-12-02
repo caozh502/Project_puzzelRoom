@@ -172,7 +172,8 @@ function initAudio() {
     prepareGaplessLoop('showerSfx', AUDIO_SOURCES.showerSfx, vol('showerSfx', 0.5));
     prepareGaplessLoop('birdsChirpingSfx', AUDIO_SOURCES.birdsChirpingSfx, vol('birdsChirpingSfx', 0.28));
     // 开场音乐：涟漪要跟着它的响度起伏，所以提前解码好、走带分析的 Web Audio 链路
-    prepareIntroMusic(AUDIO_SOURCES.detectiveBGM, vol('detectiveBGM', 0.35) * 0.8);
+    // （ENABLE_INTRO_MUSIC 关掉时不预加载，免得白白多下一次 2.5MB）
+    if (ENABLE_INTRO_MUSIC) prepareIntroMusic(AUDIO_SOURCES.detectiveBGM, vol('detectiveBGM', 0.35) * 0.8);
 }
 
 // --- 开场音乐（带实时响度分析，供涟漪驱动）---
