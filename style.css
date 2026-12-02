@@ -118,8 +118,10 @@ body {
 .ripple-loader div {
     position: absolute;
     inset: 0;
-    border: 15px solid #8d90ea;
+    /* 细一点、糊一点、暗一点：它是环境里的微光，不该像瞄准圈那样抢星芒 */
+    border: 1.5px solid rgba(150, 152, 235, 0.55);
     border-radius: 50%;
+    filter: blur(1.6px);
     animation: ripple-loader var(--ripple-duration, 2s) ease-out infinite;
 }
 
@@ -650,20 +652,187 @@ body.dream-lines #dialogue-box.show-next #dialogue-text::after {
     pointer-events: none; /* 不阻挡点击（如需阻挡可改为 auto） */
 }
 
+/* 开场光点：一点白热的星芒，微微闪烁（旷野之息里林克刚苏醒那段的感觉）。
+   --k 由 JS 按音乐击点写进来（0..1），星芒长短、光晕大小跟着呼吸 */
 .start-dot {
     position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: 14px;
-    height: 14px;
-    background: #ffffff;
-    border-radius: 50%;
-    box-shadow: 0 0 12px rgba(255, 255, 255, 0.9), 0 0 24px rgba(255, 255, 255, 0.6);
-    animation: pulse 2s ease-in-out infinite;
+    width: 160px;
+    height: 160px;
     cursor: pointer;
     z-index: 350;
     /* display: none !important; */
+}
+
+/* 闪烁挂在内层，外层留给点击后的整体淡出/放大（否则动画会盖掉 inline 的 opacity） */
+.sd-flicker {
+    position: absolute;
+    inset: 0;
+    animation: starFlicker 5.2s ease-in-out infinite;
+    will-change: opacity;
+}
+
+.sd-flicker > span {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: block;
+    pointer-events: none;
+}
+
+/* 外圈光晕：很淡，边缘要糊得看不出边界 */
+.sd-halo {
+    width: 170px;
+    height: 170px;
+    margin: -85px 0 0 -85px;
+    border-radius: 50%;
+    background: radial-gradient(circle,
+        rgba(255, 248, 226, 0.22) 0%,
+        rgba(255, 242, 206, 0.12) 24%,
+        rgba(255, 236, 188, 0.045) 48%,
+        rgba(255, 230, 175, 0.012) 66%,
+        rgba(255, 230, 175, 0) 76%);
+    filter: blur(7px);
+    transform: scale(calc(1 + var(--k, 0) * 0.20));
+}
+
+/* 星芒：横向最长，纵向短一截，斜向两条淡淡的 */
+.sd-spike {
+    border-radius: 99px;
+}
+
+.sd-spike-x {
+    width: 190px;
+    height: 2px;
+    margin: -1px 0 0 -95px;
+    background: linear-gradient(90deg,
+        rgba(255, 250, 232, 0) 0%,
+        rgba(255, 250, 232, 0.06) 18%,
+        rgba(255, 252, 240, 0.95) 50%,
+        rgba(255, 250, 232, 0.06) 82%,
+        rgba(255, 250, 232, 0) 100%);
+    box-shadow: 0 0 8px rgba(255, 247, 220, 0.55);
+    transform: scaleX(calc(0.55 + var(--k, 0) * 0.75));
+}
+
+.sd-spike-y {
+    width: 2px;
+    height: 142px;
+    margin: -71px 0 0 -1px;
+    background: linear-gradient(180deg,
+        rgba(255, 250, 232, 0) 0%,
+        rgba(255, 250, 232, 0.08) 18%,
+        rgba(255, 252, 240, 0.90) 50%,
+        rgba(255, 250, 232, 0.08) 82%,
+        rgba(255, 250, 232, 0) 100%);
+    box-shadow: 0 0 7px rgba(255, 247, 220, 0.45);
+    transform: scaleY(calc(0.50 + var(--k, 0) * 0.60));
+}
+
+.sd-spike-d {
+    width: 74px;
+    height: 1px;
+    margin: -0.5px 0 0 -37px;
+    opacity: 0.5;
+    background: linear-gradient(90deg,
+        rgba(255, 250, 235, 0) 0%,
+        rgba(255, 250, 235, 0.55) 50%,
+        rgba(255, 250, 235, 0) 100%);
+}
+
+.sd-spike-d1 { transform: rotate(45deg) scaleX(calc(0.60 + var(--k, 0) * 0.50)); }
+.sd-spike-d2 { transform: rotate(-45deg) scaleX(calc(0.60 + var(--k, 0) * 0.50)); }
+
+/* 核心：白热的一小点，越往外越暖 */
+.sd-core {
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    background: radial-gradient(circle,
+        #ffffff 0%,
+        #fffdf6 42%,
+        rgba(255, 246, 214, 0.85) 62%,
+        rgba(255, 240, 190, 0) 100%);
+    filter: blur(0.4px);
+    box-shadow:
+        0 0 6px #ffffff,
+        0 0 14px rgba(255, 246, 214, 0.85),
+        0 0 26px rgba(255, 236, 180, 0.45);
+    transform: scale(calc(1 + var(--k, 0) * 0.50));
+}
+
+/* 三颗不同相位的小星，不规则地亮一下再灭，像远处的星星在闪 */
+.sd-twinkle {
+    width: 2px;
+    height: 2px;
+    margin: -1px 0 0 -1px;
+    border-radius: 50%;
+    background: #fffdf4;
+    box-shadow: 0 0 6px 1px rgba(255, 248, 222, 0.9);
+    opacity: 0;
+}
+
+.sd-twinkle.t1 { margin: -46px 0 0 -38px; animation: twinkleA 3.7s ease-in-out infinite; }
+.sd-twinkle.t2 { margin: 34px 0 0 52px; animation: twinkleB 4.9s ease-in-out infinite 0.9s; }
+.sd-twinkle.t3 { margin: -30px 0 0 64px; animation: twinkleC 6.1s ease-in-out infinite 1.7s; }
+
+/* 缓缓上浮的微尘，BOTW 苏醒时屏幕里飘的那些小亮点 */
+.sd-dust {
+    width: 2px;
+    height: 2px;
+    margin: -1px 0 0 -1px;
+    border-radius: 50%;
+    background: rgba(255, 250, 232, 0.85);
+    box-shadow:
+        42px -18px 0 -0.5px rgba(255, 250, 232, 0.60),
+        -56px 24px 0 -0.5px rgba(255, 250, 232, 0.50),
+        18px 58px 0 -0.5px rgba(255, 250, 232, 0.45),
+        -24px -64px 0 -0.5px rgba(255, 250, 232, 0.55),
+        70px 34px 0 -0.5px rgba(255, 250, 232, 0.35),
+        -78px -30px 0 -0.5px rgba(255, 250, 232, 0.40);
+    opacity: 0;
+    animation: dustDrift 11s linear infinite;
+}
+
+@keyframes starFlicker {
+    0%, 100% { opacity: 0.94; }
+    17%      { opacity: 1; }
+    33%      { opacity: 0.87; }
+    46%      { opacity: 0.98; }
+    62%      { opacity: 0.83; }
+    78%      { opacity: 1; }
+}
+
+@keyframes twinkleA {
+    0%, 100% { opacity: 0; transform: scale(0.6); }
+    10%      { opacity: 0.95; transform: scale(1.2); }
+    22%      { opacity: 0.15; transform: scale(0.8); }
+    30%      { opacity: 0; transform: scale(0.6); }
+}
+
+@keyframes twinkleB {
+    0%, 100% { opacity: 0; transform: scale(0.6); }
+    8%       { opacity: 0.75; transform: scale(1.1); }
+    18%      { opacity: 0; transform: scale(0.7); }
+    72%      { opacity: 0; transform: scale(0.6); }
+    80%      { opacity: 0.55; transform: scale(0.95); }
+    90%      { opacity: 0; transform: scale(0.7); }
+}
+
+@keyframes twinkleC {
+    0%, 100% { opacity: 0; transform: scale(0.6); }
+    6%       { opacity: 0.6; transform: scale(1); }
+    14%      { opacity: 0; transform: scale(0.7); }
+}
+
+@keyframes dustDrift {
+    0%   { opacity: 0; transform: translateY(8px); }
+    18%  { opacity: 0.5; }
+    70%  { opacity: 0.32; }
+    100% { opacity: 0; transform: translateY(-30px); }
 }
 
 /* 状态与可见性 */
@@ -752,7 +921,7 @@ body.fade-out {
 
 @keyframes ripple-loader {
     0% {
-        opacity: 0.8;
+        opacity: 0.32;
         transform: scale(0);
     }
     100% {

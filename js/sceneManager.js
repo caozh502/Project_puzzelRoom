@@ -862,16 +862,13 @@ function tickIntroMusic() {
     const level = (typeof getIntroMusicLevel === 'function') ? getIntroMusicLevel() : 0;
     const musicOn = (typeof isIntroMusicPlaying === 'function') ? isIntroMusicPlaying() : false;
 
-    // 中心光点随音量放大、发光
+    // 星芒跟着击点呼吸：不再整块放大，改成把 --k 交给 CSS 去拉长星芒、撑开光晕
     if (startDot) {
-        // 有音乐时用响度；静音开场时用 900ms 的心跳曲线，别让这一段变成死黑
+        // 有音乐时用响度；静音开场时用上一击衰减的曲线，别让这一段变成死黑
         const k = musicOn
             ? Math.min(1, level * 12)
             : Math.pow(1 - Math.min(1, (now - introLastRingAt) / 900), 2) * 0.85;
-        const scale = 1 + k * 1.3;
-        const glow = 12 + k * 30;
-        startDot.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
-        startDot.style.boxShadow = `0 0 ${glow.toFixed(1)}px rgba(255,255,255,0.92), 0 0 ${(glow * 2).toFixed(1)}px rgba(150,160,255,0.5)`;
+        startDot.style.setProperty('--k', k.toFixed(3));
         // 黑幕整体跟着音乐呼吸
         const introSceneEl = document.getElementById('scene-intro');
         if (introSceneEl) introSceneEl.style.setProperty('--beat', k.toFixed(3));
