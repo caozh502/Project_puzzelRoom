@@ -142,38 +142,56 @@ test('客厅物品使用精确轮廓热区，且形状内部可点、外部不�
     await expect(dialog).toBeVisible({ timeout: 3000 });
 });
 
-test('门/通道悬停时出现“能去哪”的文字提示', async ({ page }) => {
+test('所有门/通道悬停时都出现“能去哪”的文字提示', async ({ page }) => {
     await page.goto(baseURL + '/');
     await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
     await page.evaluate(() => {
         document.querySelectorAll('#image-overlay, #wake-overlay').forEach((e) => e.classList.add('hidden'));
         gameState.flags.lightSwitchUsed = true;
-        goToScene('study');
     });
-    await page.waitForTimeout(300);
 
-    // 悬停在书房→走廊这条隐形热区的内部
-    const pt = await page.evaluate(() => {
-        const el = document.getElementById('doorToHallwayFromStudy');
-        const r = el.getBoundingClientRect();
-        for (let gy = 0.2; gy <= 0.8; gy += 0.1) {
-            for (let gx = 0.2; gx <= 0.8; gx += 0.1) {
-                const x = r.left + r.width * gx;
-                const y = r.top + r.height * gy;
-                if (document.elementFromPoint(x, y) === el) return { x, y };
-            }
-        }
-        return null;
-    });
-    expect(pt, '门的热区内部应有点').not.toBeNull();
-
-    await page.mouse.move(pt.x, pt.y);
+    const doors = [
+        ['livingroom', 'doorToHallwayFromLivingroom'],
+        ['bedroom', 'doorToHallwayFromBedroom'],
+        ['hallway', 'doorToLivingroomFromHallway'],
+        ['hallway', 'doorToBedroomFromHallway'],
+        ['hallway', 'doorToStudyFromHallway'],
+        ['study', 'doorToHallwayFromStudy'],
+    ];
     const hint = page.locator('#hover-hint');
-    await expect(hint).toBeVisible({ timeout: 2000 });
-    await expect(hint).toContainText('走廊');
 
-    // 移开后消失
-    await page.mouse.move(5, 5);
-    await expect(hint).toBeHidden({ timeout: 2000 });
+    for (const [scene, id] of doors) {
+        await page.evaluate((s) => goToScene(s), scene);
+        await page.waitForTimeout(200);
+        // 关掉可能挡住热区的对话框，否则底部居中的门会被盖住
+        const dialog = page.locator('#dialogue-box');
+        for (let i = 0; i < 12; i++) {
+            if (await dialog.evaluate((el) => el.classList.contains('hidden'))) break;
+            await dialog.click({ force: true });
+            await page.waitForTimeout(120);
+        }
+
+        const pt = await page.evaluate((doorId) => {
+            const el = document.getElementById(doorId);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            for (let gy = 0.15; gy <= 0.85; gy += 0.05) {
+                for (let gx = 0.15; gx <= 0.85; gx += 0.05) {
+                    const x = r.left + r.width * gx;
+                    const y = r.top + r.height * gy;
+                    if (document.elementFromPoint(x, y) === el) return { x, y };
+                }
+            }
+            return null;
+        }, id);
+        expect(pt, `${id} 的热区内部应有点`).not.toBeNull();
+
+        await page.mouse.move(pt.x, pt.y);
+        await expect(hint, `${id} 悬停后应显示提示`).toBeVisible({ timeout: 2000 });
+        await expect(hint).not.toHaveText('');
+
+        await page.mouse.move(3, 3);
+        await expect(hint, `${id} 移开后提示应消失`).toBeHidden({ timeout: 2000 });
+    }
 });
 
