@@ -804,10 +804,18 @@ var introBeatStart = 0;
 var introEma = 0;
 var introLastRingAt = 0;
 var introBeatCount = 0;
+var introBeatIndex = 0;   // 已经放到第几个击点（INTRO_BEATS_MS 的游标）
 
 // 开场这八秒到底在响什么：点光点时放的是 clickDot_SFX（梦醒主题，8.2s），
-// 不是侦探 BGM —— 那个留给第一次进走廊。音频长度从把光标那里拿，不用逐帧追播放进度
-// （追进度会在音频播完、播放器回零时导致时长突然跳回兜底值）。
+// 不是侦探 BGM —— 那个留给第一次进走廊。
+//
+// 涟漪按音频里**实测的击点**出，不再用 900ms 定时器拍脑袋：
+// 对 clickDot_SFX.mp3 做高频谱通量起音检测，得到六个击点（毫秒，相对音频开头），
+// 括号里是那一击的响度，用来决定圈扩多远。
+//   0.30s(0.20)  1.22s(0.17)  1.96s(0.14)  2.93s(0.27)  4.04(0.30)  5.76s(0.17)
+// 换掉这段音频的话，这组数字要重新测（scripts 里没有，是一次性 ffmpeg + 谱通量分析）。
+var INTRO_BEATS_MS = [300, 1220, 1960, 2930, 4040, 5760];
+var INTRO_BEATS_LEVEL = [0.20, 0.17, 0.14, 0.27, 0.30, 0.17];
 function getIntroAudioLenMs() {
     if (typeof clickDotSfx === 'undefined' || !clickDotSfx) return 0;
     const d = clickDotSfx.duration;
@@ -869,27 +877,43 @@ function tickIntroMusic() {
         if (introSceneEl) introSceneEl.style.setProperty('--beat', k.toFixed(3));
     }
 
-    // 起拍检测：瞬时响度比慢包络高一截就算一下
-    introEma = introEma === 0 ? level : introEma * 0.86 + level * 0.14;
-    const ratio = level / Math.max(introEma, 0.004);
-    let isBeat = ratio > 1.18 && level > 0.012 && now - introLastRingAt > 320;
-
     // 音频一放完就不再出圈了：涟漪必须跟音乐一起停（t 是从点击算起的毫秒）
     const rippleUntil = introRippleUntilMs();
     const audioStillOn = t < rippleUntil + INTRO_AUDIO_TAIL_MS;
 
-    // 音乐不可用时的兜底节拍，别让这段变成死黑
-    if (!musicOn && audioStillOn && t > 1200 && now - introLastRingAt > 900) {
+    // 起拍：按音频实测的击点出圈，一击一圈，不多不少
+    const audioLen = getIntroAudioLenMs();
+    let isBeat = false;
+    let beatStrength = 0.42;
+
+    if (audioLen > 0) {
+        while (introBeatIndex < INTRO_BEATS_MS.length && t >= INTRO_BEATS_MS[introBeatIndex]) {
+            const idx = introBeatIndex++;
+            if (audioStillOn) {
+                isBeat = true;
+                // 响度映射到 0.35~0.85 的强度：小声的击点圈小、活得短
+                beatStrength = 0.35 + Math.min(0.5, INTRO_BEATS_LEVEL[idx] * 1.7);
+            }
+        }
+    } else if (audioStillOn && t > 1200 && now - introLastRingAt > 900) {
+        // 拿不到音频长度（没加载出来）时才退回固定心跳
         isBeat = true;
     }
 
+    // 有 BGM 时（ENABLE_INTRO_MUSIC 打开）仍按实时响度补一层
+    if (musicOn) {
+        const ratio = level / Math.max(introEma, 0.004);
+        if (ratio > 1.18 && level > 0.012 && now - introLastRingAt > 320) {
+            isBeat = true;
+            beatStrength = 0.3 + Math.min(1, (ratio - 1.18) * 0.9) * 0.45 + Math.min(0.4, level * 6);
+        }
+        introEma = introEma === 0 ? level : introEma * 0.86 + level * 0.14;
+    }
+
     if (isBeat) {
-        const s = (musicOn
-            ? 0.3 + Math.min(1, (ratio - 1.18) * 0.9) * 0.45 + Math.min(0.4, level * 6)
-            : 0.42);
         introLastRingAt = now;
         introBeatCount += 1;
-        spawnBeatRipple(s);
+        spawnBeatRipple(beatStrength);
     }
 
     // 到点了，并且踩在拍子上再收，别在乐句中间断开；
@@ -943,6 +967,7 @@ function handleStartDotClick() {
     introEma = 0;
     introLastRingAt = 0;
     introBeatCount = 0;
+    introBeatIndex = 0;
     introGiftShown = false;
     introBeatRaf = requestAnimationFrame(tickIntroMusic);
 }

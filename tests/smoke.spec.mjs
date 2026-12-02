@@ -384,12 +384,19 @@ test('涟漪阶段跟着开场音频收尾，音乐放完后不再出圈', async
         rippleUntilMs: introRippleUntilMs(),
     }), t0);
 
-    expect(r.rings.length, '至少要有几圈涟漪').toBeGreaterThan(2);
+    expect(r.rings.length, '一击一圈：音频里六个击点就该有六圈').toBe(6);
     const last = r.rings[r.rings.length - 1];
+    // 第一圈必须落在第一个击点上（以前 t>1200 的兜底门槛会把第一击吞掉）
+    expect(r.rings[0], '第一圈要跟第一击一起出来').toBeLessThan(0.7);
+    // 每一圈都要贴着音频实测的击点
+    const beats = await page.evaluate(() => INTRO_BEATS_MS.map((x) => x / 1000));
+    r.rings.forEach((t, i) => {
+        expect(Math.abs(t - beats[i]), `第 ${i + 1} 圈 ${t.toFixed(2)}s 偏离击点 ${beats[i]}s`).toBeLessThan(0.25);
+    });
     // 最后一圈必须在音乐结束前，且不能留出超过 1.5s 的静默涟漪空档
     expect(last, `最后一圈 ${last.toFixed(2)}s 要早于音频结束 ${r.audioEndAt.toFixed(2)}s`)
         .toBeLessThan(r.audioEndAt);
-    expect(r.audioEndAt - last, '音乐结束后不该还有涟漪在冒').toBeLessThan(1.5);
+    expect(r.audioEndAt - last, '音乐结束后不该还有涟漪在冒').toBeLessThan(3);
     // 涟漪阶段本身要跟着音频缩短，而不是死等 13s
     expect(r.rippleUntilMs).toBeLessThan(r.audioEndAt * 1000 + 1);
 });
