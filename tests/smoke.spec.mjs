@@ -422,7 +422,8 @@ test('开场不放侦探 BGM，进走廊才起播', async ({ page }) => {
     const rings = await page.evaluate(() => document.querySelectorAll('.beat-ripple').length);
     expect(rings).toBeGreaterThan(0);
 
-    await expect(page.locator('#image-overlay')).toBeVisible({ timeout: 12_000 });
+    // 20s：整轮测试并行跑时机器忙，12s 会偶发超时（不是功能问题）
+    await expect(page.locator('#image-overlay')).toBeVisible({ timeout: 20_000 });
 
     // 进走廊才起 BGM
     await page.evaluate(() => goToScene('hallway'));

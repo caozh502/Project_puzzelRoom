@@ -29,6 +29,13 @@ function playSfx(audio) {
     safePlay(audio);
 }
 
+// 从指定位置起播：用来把音效自身的弱前奏跳掉，让声音落在该落的画面上
+function playSfxAt(audio, offset = 0) {
+    if (!audio || isMuted) return;
+    try { audio.currentTime = Math.max(0, offset); } catch (_) {}
+    safePlay(audio);
+}
+
 function ensureDetectiveBgm() {
     if (!detectiveBGM) return;
     if (!gameState.flags.detectiveBgmStarted) {

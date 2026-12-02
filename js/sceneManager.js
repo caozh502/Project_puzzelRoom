@@ -444,8 +444,9 @@ function transitionSceneBackground(sceneId, newBgUrl, duration = 1000) {
 function startWakeEffect(container, overlay, onUnblurEnd) {
     if (!container || !overlay) return;
     const activeScene = container.querySelector('.scene.active');
-    // 睁眼音效与眨眼同时开始，声音的第一次起伏（0.4-0.65s）正好落在第一下睁眼上
-    playSfx(wakeUpSfx);
+    // 睁眼音效从 0.42s 起播：这个 mp3 前 0.5s 只有很弱的爬坡（峰值包络前 0.5s 都不到 12%），
+    // 从 0 播的话"听到声音"的那一刻会落在画面泛白之后；跳掉这段，第一次起伏正好压在第一下睁眼上
+    playSfxAt(wakeUpSfx, 0.42);
     // 梦境的主题随着睁眼化开，把房间还给鸟叫
     if (typeof fadeOutIntroMusic === 'function') fadeOutIntroMusic(3.2);
     overlay.classList.remove('hidden');
@@ -801,7 +802,9 @@ function setupIntroRippleStates() {
 
 // 涟漪阶段的**上限**（毫秒）。真正什么时候收尾看开场音频什么时候放完，
 // 见 introRippleUntilMs()：音频一结束就跟着收，不留"哑铃时间"。
-var INTRO_RIPPLE_MS = 13000;
+// 涟漪段多长：最后一个击点在 5.76s，之后 clickDot 只剩安静尾音，
+// 所以 7s 收尾（比音频 8.8s 短，别让玩家瞪着不动的光点等没声音的尾巴）
+var INTRO_RIPPLE_MS = 7000;
 // 兜底的硬截止：拿不到音频时长（没加载出来/解码失败）时才用它
 var INTRO_RIPPLE_MAX_MS = 15000;
 // 比音频提前一点收尾，让最后一圈涟漪跟着尾音一起淡出去
@@ -925,7 +928,9 @@ function tickIntroMusic() {
     // 音频已经放完（或超时）就先收，最多再多等 900ms 等一个拍点
     const due = t >= rippleUntil;
     const hardStop = t >= Math.min(rippleUntil + 900, INTRO_RIPPLE_MAX_MS);
-    if (hardStop || (due && isBeat)) {
+    // 击点已经全部出完、后面不会再有拍子时，到点就走，不用干等那 900ms 对齐窗口
+    const noMoreBeats = audioLen > 0 && introBeatIndex >= INTRO_BEATS_MS.length;
+    if (hardStop || (due && (isBeat || noMoreBeats))) {
         transitionIntroToGift();
         return;
     }
