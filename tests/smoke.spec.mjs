@@ -522,3 +522,48 @@ test('右下角显示当前版本号，且不挡鼠标', async ({ page }) => {
     expect(info.pointerEvents, '不能抢鼠标').toBe('none');
     expect(info.hitSelf, '点它所在的位置不该命中它自己').toBe(false);
 });
+
+// 多句对话的物品说完最后一句，下一次点击要回到第一句，而不是卡在末句
+test('多句对话的物品会循环回第一句，不停在最后一句', async ({ page }) => {
+    await page.goto(baseURL + '/?skipIntro=1');
+    await expect(page.locator('#loading-overlay')).toBeHidden({ timeout: 60_000 });
+    await page.waitForTimeout(1200);
+
+    // 关掉开场的引导对白，再开灯（房间太暗时点物品不响应）
+    for (let i = 0; i < 25; i++) {
+        if (await page.evaluate(() => document.getElementById('dialogue-box').classList.contains('hidden'))) break;
+        await page.evaluate(() => document.getElementById('dialogue-box').click());
+        await page.waitForTimeout(200);
+    }
+    await page.evaluate(() => document.getElementById('light-switch').click());
+    await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 8000 }).catch(() => {});
+    await page.evaluate(() => document.getElementById('dialogue-box').click());
+    await page.waitForTimeout(300);
+
+    const texts = await page.evaluate(() => {
+        const cfg = window.GAME_CONFIG.interactions.find((i) => i.id === 'blanket');
+        return cfg.texts.slice();
+    });
+    expect(texts.length, '毛毯要有多句台词，这条测试才有意义').toBeGreaterThan(1);
+
+    const readAfterClick = async () => {
+        await page.evaluate(() => document.getElementById('blanket').click());
+        await page.waitForFunction(() => !gameState.isTyping, null, { timeout: 8000 }).catch(() => {});
+        await page.waitForTimeout(120);
+        return (await page.evaluate(() => document.getElementById('dialogue-text').innerText)).trim();
+    };
+
+    const seen = [];
+    for (let i = 0; i < texts.length + 1; i++) {
+        seen.push(await readAfterClick());
+        await page.evaluate(() => document.getElementById('dialogue-box').click());
+        await page.waitForTimeout(200);
+    }
+
+    // 前 N 次依次播完所有句子
+    seen.slice(0, texts.length).forEach((line, i) => {
+        expect(line, `第 ${i + 1} 次点击应显示第 ${i + 1} 句`).toContain(texts[i].trim().slice(0, 12));
+    });
+    // 第 N+1 次要回到第一句（以前这里会一直是最后一句）
+    expect(seen[texts.length], '说完最后一句后应循环回第一句').toContain(texts[0].trim().slice(0, 12));
+});

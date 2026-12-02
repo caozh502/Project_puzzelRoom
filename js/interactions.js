@@ -803,6 +803,9 @@ function initInteractions() {
             if (imageSrc) openImageOverlay(imageSrc);
             const arr = Array.isArray(texts) ? texts : [];
             if (arr.length > 0) {
+                // 多句对话默认循环：说完最后一句，下次点击回到第一句，
+                // 而不是像以前那样卡在末句上（想要"停在末句"的物品写 loop: false）
+                const shouldLoop = arr.length > 1 && loop !== false;
                 const idx = gameState.interactionIndex[id] || 0;
                 const effectiveIdx = Math.min(idx, arr.length - 1);
                 const rawText = arr[effectiveIdx];
@@ -830,8 +833,8 @@ function initInteractions() {
                     if (rest.length > 0) {
                         gameState.dialogueQueue.push(...rest);
                     }
-                    if (loop) {
-                        gameState.interactionIndex[id] = (effectiveIdx + 1) % arr.length;
+                    if (shouldLoop) {
+                        gameState.interactionIndex[id] = 0;
                     } else if (stopIdx !== null) {
                         gameState.interactionIndex[id] = stopIdx;
                     } else {
@@ -839,7 +842,7 @@ function initInteractions() {
                     }
                 } else {
                     const next = effectiveIdx + 1;
-                    gameState.interactionIndex[id] = loop
+                    gameState.interactionIndex[id] = shouldLoop
                         ? (next % arr.length)
                         : Math.min(next, arr.length - 1);
                 }
